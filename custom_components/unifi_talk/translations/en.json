@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "UniFi Talk verbinden",
+        "description": "Lokales UniFi-OS-Konto verwenden. Cloud-SSO wird von dieser inoffiziellen Schnittstelle nicht unterstützt.",
+        "data": {
+          "host": "Console-Adresse oder IP",
+          "username": "Lokaler Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "TLS-Zertifikat prüfen"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen. Adresse, Talk-Installation und Zertifikat prüfen.",
+      "invalid_auth": "Anmeldung fehlgeschlagen. Ein lokales UniFi-OS-Konto ist erforderlich."
+    },
+    "abort": {"already_configured": "Diese Console ist bereits eingerichtet."}
+  }
+}

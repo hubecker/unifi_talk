@@ -1,0 +1,10 @@
+{
+  "domain": "unifi_talk",
+  "name": "UniFi Talk",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/millsbrandon/UniFi-Talk-API",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}
