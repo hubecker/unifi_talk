@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [0.2.1] - 2026-11-28
+
+- Talk-Benutzer werden bei Telefonen anhand der `user_id` vor lokalen Geräte-Labels zugeordnet.
+- UUID-Abgleiche berücksichtigen abweichende Groß-/Kleinschreibung.
+
 ## [0.2.0] - 2026-11-28
 
 - UniFi-Talk-Logo für die Home-Assistant-Integration ergänzt.

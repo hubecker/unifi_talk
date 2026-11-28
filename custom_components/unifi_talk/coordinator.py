@@ -125,6 +125,7 @@ def _index_user(result: dict[str, dict[str, Any]], user: dict[str, Any]) -> None
         value = user.get(key)
         if value is not None:
             result[str(value)] = safe_user
+            result[str(value).lower()] = safe_user
     for key in ("ext", "extension"):
         value = user.get(key)
         if value is not None:
@@ -172,6 +173,7 @@ def build_user_map(users: list[dict[str, Any]], number_records: list[dict[str, A
                 value = user.get(key)
             if value is not None:
                 result[str(value)] = user_record
+                result[str(value).lower()] = user_record
         ext = record.get("ext") or record.get("extension") or (user.get("ext") or user.get("extension") if isinstance(user, dict) else None)
         if ext is not None:
             result[f"ext:{str(ext).lower().lstrip('0') or '0'}"] = user_record
@@ -227,40 +229,34 @@ def _get_user_value(user: dict[str, Any], *keys: str) -> Any:
 def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, Any]]) -> str | None:
     """Resolve a device's assigned user name from its embedded data or ID."""
     embedded = device.get("user") or device.get("assigned_user")
+
+    # The stable assignment is the device's Talk user UUID. Prefer it over
+    # `device.user`, which can be a local label or a third-party SIP name.
+    for key in ("user_id", "user_uuid", "assigned_user_id", "owner_id", "is_assigned"):
+        identifier = device.get(key)
+        if identifier is not None:
+            user = user_map.get(str(identifier)) or user_map.get(str(identifier).lower())
+            if user:
+                name = _user_display_name(user)
+                if name:
+                    return name
+
     if isinstance(embedded, dict):
         name = _user_display_name(embedded)
         if name:
             return name
         for key in ("uuid", "user_uuid", "user_id", "unique_id", "ulp_id", "id"):
             identifier = embedded.get(key)
-            user = user_map.get(str(identifier)) if identifier is not None else None
+            user = (user_map.get(str(identifier)) or user_map.get(str(identifier).lower())) if identifier is not None else None
             if user:
                 name = _user_display_name(user)
                 if name:
                     return name
-    elif isinstance(embedded, str) and embedded.strip():
-        # /devices often supplies the already-resolved Talk display name here.
-        user = user_map.get(embedded.strip())
-        if user:
-            name = _user_display_name(user)
-            if name:
-                return name
-        if len(embedded.strip()) != 36:
-            return embedded.strip()
+
     for key in ("user_name", "assigned_user_name"):
         value = device.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-    # Prefer the explicit user identifier over a generic `user` label, which
-    # some device records use for a device name rather than the Talk account.
-    for key in ("user_id", "user_uuid", "assigned_user_id", "owner_id"):
-        identifier = device.get(key)
-        if identifier is not None:
-            user = user_map.get(str(identifier))
-            if user:
-                name = _user_display_name(user)
-                if name:
-                    return name
     mac = device.get("mac")
     if mac:
         user = user_map.get(f"device:{str(mac).lower()}")
@@ -275,6 +271,15 @@ def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, An
             name = _user_display_name(user)
             if name:
                 return name
+    if isinstance(embedded, str) and embedded.strip():
+        # A human-readable device.user is useful only after UUID matching.
+        user = user_map.get(embedded.strip()) or user_map.get(embedded.strip().lower())
+        if user:
+            name = _user_display_name(user)
+            if name:
+                return name
+        if len(embedded.strip()) != 36:
+            return embedded.strip()
     return None
 
 
