@@ -12,6 +12,7 @@ from .coordinator import (
     UniFiTalkCoordinator,
     device_key,
     resolve_contact_name,
+    resolve_device_user,
 )
 
 
@@ -173,7 +174,8 @@ class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
             "firmware": _get(device, "version", "firmware_version"),
             "last_seen": device.get("last_seen"),
             "extension": _get(device, "ext", "extension"),
-            "user": _get(device, "user_name", "user", "user_id"),
+            "user": resolve_device_user(device, self.coordinator.data["user_map"])
+            or _get(device, "user_name", "user", "user_id", "user_uuid"),
             "sip_registered": device.get("sip_reg"),
             "uptime": device.get("uptime"),
         }

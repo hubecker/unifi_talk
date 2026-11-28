@@ -43,3 +43,7 @@ Bei selbstsigniertem Console-Zertifikat „TLS-Zertifikat prüfen“ deaktiviert
 ## Einschränkungen
 
 Die API ist undokumentiert und die verwendeten Pfade/Antwortfelder wurden gegen einzelne Talk-Versionen beobachtet. SIP-Anrufsteuerung, Audioaufzeichnung und Voicemail-Abruf sind nicht enthalten. Cloud-/SSO-Konten werden nicht unterstützt.
+
+## API-Referenz
+
+Die Integration verwendet die [inoffizielle, reverse-engineerte UniFi-Talk-API-Referenz](https://github.com/millsbrandon/UniFi-Talk-API/blob/main/docs/API_REFERENCE.md). Sie ist keine offizielle Ubiquiti-API-Dokumentation.
