@@ -37,7 +37,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         if entities:
             async_add_entities(entities)
 
-    async_add_entities([TalkCallSensor(coordinator, entry), TalkDevicesSensor(coordinator, entry)])
+    async_add_entities([
+        TalkCallSensor(coordinator, entry),
+        TalkDevicesSensor(coordinator, entry),
+        TalkUsersSensor(coordinator, entry),
+    ])
     add_new_phone_entities()
     entry.async_on_unload(coordinator.async_add_listener(add_new_phone_entities))
 
@@ -113,6 +117,40 @@ class TalkDevicesSensor(_TalkSensor):
              "state": _get(device, "state", "status"), "mac": device.get("mac")}
             for device in devices
         ], "talk_version": self.coordinator.data["info"].get("version") if isinstance(self.coordinator.data["info"], dict) else None}
+
+
+class TalkUsersSensor(_TalkSensor):
+    """Count Talk users and expose their non-sensitive assignment fields."""
+
+    _attr_native_unit_of_measurement = "Benutzer"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:account-multiple"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator, entry, "talk_users", "Talk-Benutzer")
+
+    @property
+    def native_value(self):
+        return len(self.coordinator.data.get("users", []))
+
+    @property
+    def extra_state_attributes(self):
+        users = []
+        for user in self.coordinator.data.get("users", []):
+            if not isinstance(user, dict):
+                continue
+            name = _get(user, "full_name", "fullName", "display_name", "displayName", "name")
+            if not name:
+                first = _get(user, "first_name", "firstName")
+                last = _get(user, "last_name", "lastName")
+                name = " ".join(str(part).strip() for part in (first, last) if part and str(part).strip())
+            users.append({
+                "name": name or "Unbekannt",
+                "user_id": _get(user, "unique_id", "ulp_id", "uuid", "user_uuid", "user_id"),
+                "extension": _get(user, "ext", "extension"),
+                "phone_number": _get(user, "did", "phone_number"),
+            })
+        return {"users": users}
 
 
 class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):

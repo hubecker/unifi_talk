@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## [0.2.0] - 2026-11-28
+
+- UniFi-Talk-Logo für die Home-Assistant-Integration ergänzt.
+- Benutzerzuordnung korrigiert: `unique_id` und `ulp_id` werden den Geräte-`user_id`-Werten zugeordnet; `/number/list`-Datensätze mit `user_data` werden berücksichtigt.
+- Sensor **Talk-Benutzer** ergänzt, der Benutzername, ID, Durchwahl und Rufnummer ohne SIP-Geheimnisse zeigt.
+
 ## [0.1.0] - 2026-11-28
 
 - Erste installierbare Home-Assistant-Custom-Integration für UniFi Talk.

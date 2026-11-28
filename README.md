@@ -1,6 +1,6 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
@@ -8,13 +8,14 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 
 - Sensor **Letzter Anruf** mit Kontaktname (sofern in UniFi Talk gespeichert), Rufnummer, Richtung, Status, Zeit und Dauer
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
+- Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
 - Eigener Status-Sensor und Home-Assistant-Gerät pro erkanntem Talk-Telefon, inklusive Modell, Firmware, IP, Erweiterung und SIP-Status als Attribute
 - Abruf alle 30 Sekunden
 - Ereignis `unifi_talk_new_call` bei einem neu erkannten Anruf
 
 Der Sensor **Letzter Anruf** verwendet den Kontaktname als Zustand, wenn UniFi Talk die Nummer zuordnen kann; andernfalls zeigt er die Rufnummer. Das Ereignis `unifi_talk_new_call` enthält zusätzlich `caller_name`, sofern ein Kontakt gefunden wurde, sowie die vom Talk-Call-Log gelieferten Anruffelder.
 
-Für jedes über die Talk-API erkannte Telefon wird in Home Assistant ein eigenes Gerät mit einem Sensor **Status** angelegt. Als Attribute erscheinen Modell, MAC-Adresse, IP, Firmware, letzte Sichtung, Durchwahl, zugeordneter Talk-Benutzer, Benutzer-ID, SIP-Registrierung und Laufzeit, sofern UniFi die jeweiligen Werte liefert. Die Zuordnung nutzt `/users` und `/number/list` und gleicht Geräte-ID, MAC-Adresse und Durchwahl ab. Neu hinzugefügte Telefone werden nach dem nächsten Abruf erkannt.
+Für jedes über die Talk-API erkannte Telefon wird in Home Assistant ein eigenes Gerät mit einem Sensor **Status** angelegt. Als Attribute erscheinen Modell, MAC-Adresse, IP, Firmware, letzte Sichtung, Durchwahl, zugeordneter Talk-Benutzer, Benutzer-ID, SIP-Registrierung und Laufzeit, sofern UniFi die jeweiligen Werte liefert. Die Zuordnung gleicht `user_id` der Geräte mit `unique_id`/`ulp_id` aus `/users` ab und nutzt zusätzlich `/number/list`, MAC-Adresse und Durchwahl. Die API liefert bei `/users` auch SIP-Zugangsdaten; diese Integration verwirft sie und zeigt sie nicht in Home Assistant an. Neu hinzugefügte Telefone werden nach dem nächsten Abruf erkannt.
 
 ### Beispiel: Benachrichtigung bei einem neuen Anruf
 

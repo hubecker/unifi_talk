@@ -120,7 +120,8 @@ def _index_user(result: dict[str, dict[str, Any]], user: dict[str, Any]) -> None
         )
         if key in user
     }
-    for key in ("uuid", "user_uuid", "user_id", "id"):
+    # /users uses unique_id or ulp_id, while /devices calls that value user_id.
+    for key in ("uuid", "user_uuid", "user_id", "unique_id", "ulp_id", "id"):
         value = user.get(key)
         if value is not None:
             result[str(value)] = safe_user
@@ -147,30 +148,80 @@ def build_user_map(users: list[dict[str, Any]], number_records: list[dict[str, A
     for user in users:
         _index_user(result, user)
     for record in number_records or []:
-        user = record.get("user") or record.get("assigned_user") or record.get("talk_user") or record.get("talkUser")
-        if not isinstance(user, dict) and _user_display_name(record):
-            user = record
+        nested_user = record.get("user_data") or record.get("userData")
+        embedded_user = record.get("user") or record.get("assigned_user") or record.get("talk_user") or record.get("talkUser")
+        user = nested_user if isinstance(nested_user, dict) else embedded_user
         if isinstance(user, dict):
             _index_user(result, user)
-            ext = record.get("ext") or record.get("extension")
-            user_map_record = next(
-                (result[str(user[key])] for key in ("id", "uuid", "user_id", "user_uuid") if user.get(key) is not None and str(user[key]) in result),
-                None,
-            )
-            if ext is not None and user_map_record:
-                result[f"ext:{str(ext).lower().lstrip('0') or '0'}"] = user_map_record
-            assigned_devices = record.get("devices") or record.get("device")
-            if isinstance(assigned_devices, dict):
-                assigned_devices = [assigned_devices]
-            if isinstance(assigned_devices, list):
-                for assigned_device in assigned_devices:
-                    mac = (
-                        assigned_device.get("mac") or assigned_device.get("device_mac") or assigned_device.get("mac_address")
-                        if isinstance(assigned_device, dict) else assigned_device
-                    )
-                    if isinstance(mac, str) and mac and user_map_record:
-                        result[f"device:{mac.lower()}"] = user_map_record
+
+        name = _user_display_name(user) if isinstance(user, dict) else None
+        if not name and isinstance(embedded_user, str):
+            name = embedded_user.strip() or None
+        if not name:
+            name = _user_display_name(record)
+        if not name:
+            continue
+
+        # number/list records commonly contain only a plain `user` name plus
+        # `user_id`, `ext`, and `mac`; user_data can supply the UUID aliases.
+        user_record = {"full_name": name}
+        identifiers = ("uuid", "user_uuid", "user_id", "assigned_user_id", "unique_id", "ulp_id", "id")
+        for key in identifiers:
+            value = record.get(key)
+            if value is None and isinstance(user, dict):
+                value = user.get(key)
+            if value is not None:
+                result[str(value)] = user_record
+        ext = record.get("ext") or record.get("extension") or (user.get("ext") or user.get("extension") if isinstance(user, dict) else None)
+        if ext is not None:
+            result[f"ext:{str(ext).lower().lstrip('0') or '0'}"] = user_record
+        mac = record.get("mac")
+        if isinstance(mac, str) and mac:
+            result[f"device:{mac.lower()}"] = user_record
+        assigned_devices = record.get("devices") or record.get("device") or (user.get("devices") if isinstance(user, dict) else None)
+        if isinstance(assigned_devices, dict):
+            assigned_devices = [assigned_devices]
+        if isinstance(assigned_devices, list):
+            for assigned_device in assigned_devices:
+                mac = (
+                    assigned_device.get("mac") or assigned_device.get("device_mac") or assigned_device.get("mac_address")
+                    if isinstance(assigned_device, dict) else assigned_device
+                )
+                if isinstance(mac, str) and mac:
+                    result[f"device:{mac.lower()}"] = user_record
     return result
+
+
+def build_talk_users(users: list[dict[str, Any]], number_records: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Return display-safe Talk user records, also using number/list as fallback."""
+    result: dict[str, dict[str, Any]] = {}
+    for record in [*users, *(number_records or [])]:
+        nested = record.get("user_data") or record.get("userData")
+        user = nested if isinstance(nested, dict) else record
+        name = _user_display_name(user)
+        if not name and isinstance(record.get("user"), str):
+            name = record["user"].strip() or None
+        if not name:
+            continue
+        user_id = (
+            _get_user_value(user, "unique_id", "ulp_id", "uuid", "user_uuid", "user_id")
+            or record.get("user_id")
+        )
+        extension = user.get("ext") or user.get("extension") or record.get("ext") or record.get("extension")
+        phone_number = user.get("did") or user.get("phone_number") or record.get("did") or record.get("phone_number")
+        key = str(user_id or f"{name}|{extension or ''}")
+        result[key] = {
+            "name": name,
+            "user_id": user_id,
+            "extension": extension,
+            "phone_number": phone_number,
+        }
+    return list(result.values())
+
+
+def _get_user_value(user: dict[str, Any], *keys: str) -> Any:
+    """Return the first populated user field."""
+    return next((user[key] for key in keys if user.get(key) is not None), None)
 
 
 def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, Any]]) -> str | None:
@@ -180,7 +231,7 @@ def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, An
         name = _user_display_name(embedded)
         if name:
             return name
-        for key in ("uuid", "user_uuid", "user_id", "id"):
+        for key in ("uuid", "user_uuid", "user_id", "unique_id", "ulp_id", "id"):
             identifier = embedded.get(key)
             user = user_map.get(str(identifier)) if identifier is not None else None
             if user:
@@ -188,11 +239,14 @@ def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, An
                 if name:
                     return name
     elif isinstance(embedded, str) and embedded.strip():
+        # /devices often supplies the already-resolved Talk display name here.
         user = user_map.get(embedded.strip())
         if user:
             name = _user_display_name(user)
             if name:
                 return name
+        if len(embedded.strip()) != 36:
+            return embedded.strip()
     for key in ("user_name", "assigned_user_name"):
         value = device.get(key)
         if isinstance(value, str) and value.strip():
@@ -221,8 +275,6 @@ def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, An
             name = _user_display_name(user)
             if name:
                 return name
-    if isinstance(embedded, str) and embedded.strip() and len(embedded.strip()) != 36:
-        return embedded.strip()
     return None
 
 
@@ -301,6 +353,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "info": info,
                 "contacts": contacts,
                 "contact_map": contact_map,
+                "users": build_talk_users(users, number_assignments),
                 "user_map": build_user_map(users, number_assignments),
             }
         except UniFiTalkApiError as err:
