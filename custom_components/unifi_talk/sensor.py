@@ -176,6 +176,7 @@ class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
             "extension": _get(device, "ext", "extension"),
             "user": resolve_device_user(device, self.coordinator.data["user_map"])
             or _get(device, "user_name", "user", "user_id", "user_uuid"),
+            "user_id": _get(device, "user_id", "user_uuid", "assigned_user_id"),
             "sip_registered": device.get("sip_reg"),
             "uptime": device.get("uptime"),
         }

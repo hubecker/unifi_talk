@@ -1,5 +1,7 @@
 # UniFi Talk für Home Assistant
 
+**Version:** 0.1.0
+
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
 ## Funktionen
@@ -12,7 +14,7 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 
 Der Sensor **Letzter Anruf** verwendet den Kontaktname als Zustand, wenn UniFi Talk die Nummer zuordnen kann; andernfalls zeigt er die Rufnummer. Das Ereignis `unifi_talk_new_call` enthält zusätzlich `caller_name`, sofern ein Kontakt gefunden wurde, sowie die vom Talk-Call-Log gelieferten Anruffelder.
 
-Für jedes über die Talk-API erkannte Telefon wird in Home Assistant ein eigenes Gerät mit einem Sensor **Status** angelegt. Als Attribute erscheinen Modell, MAC-Adresse, IP, Firmware, letzte Sichtung, Durchwahl, Benutzer, SIP-Registrierung und Laufzeit, sofern UniFi die jeweiligen Werte liefert. Neu hinzugefügte Telefone werden nach dem nächsten Abruf erkannt.
+Für jedes über die Talk-API erkannte Telefon wird in Home Assistant ein eigenes Gerät mit einem Sensor **Status** angelegt. Als Attribute erscheinen Modell, MAC-Adresse, IP, Firmware, letzte Sichtung, Durchwahl, zugeordneter Talk-Benutzer, Benutzer-ID, SIP-Registrierung und Laufzeit, sofern UniFi die jeweiligen Werte liefert. Die Zuordnung nutzt `/users` und `/number/list` und gleicht Geräte-ID, MAC-Adresse und Durchwahl ab. Neu hinzugefügte Telefone werden nach dem nächsten Abruf erkannt.
 
 ### Beispiel: Benachrichtigung bei einem neuen Anruf
 
@@ -47,3 +49,7 @@ Die API ist undokumentiert und die verwendeten Pfade/Antwortfelder wurden gegen 
 ## API-Referenz
 
 Die Integration verwendet die [inoffizielle, reverse-engineerte UniFi-Talk-API-Referenz](https://github.com/millsbrandon/UniFi-Talk-API/blob/main/docs/API_REFERENCE.md). Sie ist keine offizielle Ubiquiti-API-Dokumentation.
+
+## Versionierung
+
+Die Integrationsversion steht in `custom_components/unifi_talk/manifest.json` und wird nach [Semantic Versioning](https://semver.org/) gepflegt. GitHub-Releases verwenden passende Tags im Format `vX.Y.Z`; Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).

@@ -20,7 +20,10 @@ def _records(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
         return [item for item in payload if isinstance(item, dict)]
     if isinstance(payload, dict):
-        for key in ("records", "data", "items", "results", "call_logs", "devices", "contacts", "users"):
+        for key in (
+            "records", "data", "items", "results", "call_logs", "devices", "contacts", "users",
+            "user_list", "numbers", "number_list", "numberList",
+        ):
             value = payload.get(key)
             if isinstance(value, list):
                 return [item for item in value if isinstance(item, dict)]
@@ -94,7 +97,7 @@ def build_contact_map(contacts: list[dict[str, Any]]) -> dict[str, str]:
 
 def _user_display_name(user: dict[str, Any]) -> str | None:
     """Get a safe, human-readable Talk user name."""
-    for key in ("display_name", "displayName", "full_name", "fullName", "name"):
+    for key in ("display_name", "displayName", "full_name", "fullName", "name", "user_name", "username", "userName"):
         value = user.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
@@ -104,31 +107,69 @@ def _user_display_name(user: dict[str, Any]) -> str | None:
     return full or None
 
 
-def build_user_map(users: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Index only safe display fields from Talk user records."""
+def _index_user(result: dict[str, dict[str, Any]], user: dict[str, Any]) -> None:
+    """Index a Talk user using identifiers, extensions, and assigned device MACs."""
+    if not _user_display_name(user) and not any(user.get(key) for key in ("first_name", "firstName")):
+        return
+    safe_user = {
+        key: user[key]
+        for key in (
+            "uuid", "user_uuid", "user_id", "id", "display_name", "displayName",
+            "full_name", "fullName", "name", "user_name", "username", "userName",
+            "first_name", "firstName", "last_name", "lastName", "ext", "extension",
+        )
+        if key in user
+    }
+    for key in ("uuid", "user_uuid", "user_id", "id"):
+        value = user.get(key)
+        if value is not None:
+            result[str(value)] = safe_user
+    for key in ("ext", "extension"):
+        value = user.get(key)
+        if value is not None:
+            result[f"ext:{str(value).lower().lstrip('0') or '0'}"] = safe_user
+    assigned_devices = user.get("devices") or user.get("device_macs") or user.get("deviceMacs")
+    if isinstance(assigned_devices, list):
+        for assigned_device in assigned_devices:
+            mac = (
+                assigned_device.get("mac") or assigned_device.get("device_mac") or assigned_device.get("mac_address")
+                if isinstance(assigned_device, dict) else assigned_device
+            )
+            if isinstance(mac, str) and mac:
+                result[f"device:{mac.lower()}"] = safe_user
+    elif isinstance(assigned_devices, str) and assigned_devices:
+        result[f"device:{assigned_devices.lower()}"] = safe_user
+
+
+def build_user_map(users: list[dict[str, Any]], number_records: list[dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
+    """Index safe display fields from user and number-assignment records."""
     result: dict[str, dict[str, Any]] = {}
     for user in users:
-        safe_user = {
-            key: user[key]
-            for key in (
-                "uuid", "user_uuid", "user_id", "id", "display_name", "displayName",
-                "full_name", "fullName", "name", "first_name", "firstName", "last_name", "lastName",
+        _index_user(result, user)
+    for record in number_records or []:
+        user = record.get("user") or record.get("assigned_user") or record.get("talk_user") or record.get("talkUser")
+        if not isinstance(user, dict) and _user_display_name(record):
+            user = record
+        if isinstance(user, dict):
+            _index_user(result, user)
+            ext = record.get("ext") or record.get("extension")
+            user_map_record = next(
+                (result[str(user[key])] for key in ("id", "uuid", "user_id", "user_uuid") if user.get(key) is not None and str(user[key]) in result),
+                None,
             )
-            if key in user
-        }
-        assigned_devices = user.get("devices")
-        safe_devices = [
-            {"mac": device["mac"]}
-            for device in assigned_devices
-            if isinstance(device, dict) and device.get("mac")
-        ] if isinstance(assigned_devices, list) else []
-        safe_user["devices"] = safe_devices
-        for key in ("uuid", "user_uuid", "user_id", "id"):
-            value = user.get(key)
-            if value is not None:
-                result[str(value)] = safe_user
-        for assigned_device in safe_devices:
-            result[f"device:{str(assigned_device['mac']).lower()}"] = safe_user
+            if ext is not None and user_map_record:
+                result[f"ext:{str(ext).lower().lstrip('0') or '0'}"] = user_map_record
+            assigned_devices = record.get("devices") or record.get("device")
+            if isinstance(assigned_devices, dict):
+                assigned_devices = [assigned_devices]
+            if isinstance(assigned_devices, list):
+                for assigned_device in assigned_devices:
+                    mac = (
+                        assigned_device.get("mac") or assigned_device.get("device_mac") or assigned_device.get("mac_address")
+                        if isinstance(assigned_device, dict) else assigned_device
+                    )
+                    if isinstance(mac, str) and mac and user_map_record:
+                        result[f"device:{mac.lower()}"] = user_map_record
     return result
 
 
@@ -152,20 +193,12 @@ def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, An
             name = _user_display_name(user)
             if name:
                 return name
-        # Keep a readable embedded user value only if it is not an opaque UUID.
-        if len(embedded.strip()) != 36:
-            return embedded.strip()
     for key in ("user_name", "assigned_user_name"):
         value = device.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-    mac = device.get("mac")
-    if mac:
-        user = user_map.get(f"device:{str(mac).lower()}")
-        if user:
-            name = _user_display_name(user)
-            if name:
-                return name
+    # Prefer the explicit user identifier over a generic `user` label, which
+    # some device records use for a device name rather than the Talk account.
     for key in ("user_id", "user_uuid", "assigned_user_id", "owner_id"):
         identifier = device.get(key)
         if identifier is not None:
@@ -174,6 +207,22 @@ def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, An
                 name = _user_display_name(user)
                 if name:
                     return name
+    mac = device.get("mac")
+    if mac:
+        user = user_map.get(f"device:{str(mac).lower()}")
+        if user:
+            name = _user_display_name(user)
+            if name:
+                return name
+    extension = device.get("ext") or device.get("extension")
+    if extension is not None:
+        user = user_map.get(f"ext:{str(extension).lower().lstrip('0') or '0'}")
+        if user:
+            name = _user_display_name(user)
+            if name:
+                return name
+    if isinstance(embedded, str) and embedded.strip() and len(embedded.strip()) != 36:
+        return embedded.strip()
     return None
 
 
@@ -217,12 +266,20 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     _LOGGER.debug("Could not load Talk users: %s", err)
                     return []
 
-            calls_payload, devices_payload, info, contacts, users = await asyncio.gather(
+            async def get_number_assignments() -> list[dict[str, Any]]:
+                try:
+                    return _records(await self.api.async_get("/proxy/talk/api/number/list"))
+                except UniFiTalkApiError as err:
+                    _LOGGER.debug("Could not load Talk number assignments: %s", err)
+                    return []
+
+            calls_payload, devices_payload, info, contacts, users, number_assignments = await asyncio.gather(
                 self.api.async_get("/proxy/talk/api/call_log?page=1"),
                 self.api.async_get("/proxy/talk/api/devices"),
                 self.api.async_get("/proxy/talk/api/info"),
                 get_contacts(),
                 get_users(),
+                get_number_assignments(),
             )
             calls = _records(calls_payload)
             contact_map = build_contact_map(contacts)
@@ -244,7 +301,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "info": info,
                 "contacts": contacts,
                 "contact_map": contact_map,
-                "user_map": build_user_map(users),
+                "user_map": build_user_map(users, number_assignments),
             }
         except UniFiTalkApiError as err:
             raise UpdateFailed(str(err)) from err
