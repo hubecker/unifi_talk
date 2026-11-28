@@ -242,6 +242,43 @@ def _get_user_value(user: dict[str, Any], *keys: str) -> Any:
     return next((user[key] for key in keys if user.get(key) is not None), None)
 
 
+def resolve_talk_user(device: dict[str, Any], users: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Find the Talk user assigned to a device using stable IDs first."""
+    device_ids = {
+        str(device[key]).lower()
+        for key in ("user_id", "user_uuid", "assigned_user_id", "owner_id", "is_assigned")
+        if device.get(key) not in (None, "", False)
+    }
+    embedded = device.get("user") or device.get("assigned_user")
+    if isinstance(embedded, dict):
+        device_ids.update(
+            str(embedded[key]).lower()
+            for key in ("uuid", "user_uuid", "user_id", "unique_id", "ulp_id", "id")
+            if embedded.get(key) is not None
+        )
+    if device_ids:
+        for user in users:
+            user_id = str(user.get("user_id", "")).lower()
+            if user_id and user_id in device_ids:
+                return user
+
+    device_mac = str(device.get("mac", "")).lower()
+    if device_mac:
+        for user in users:
+            if device_mac in {str(mac).lower() for mac in user.get("device_macs", [])}:
+                return user
+
+    extension = str(device.get("ext") or device.get("extension") or "").lstrip("0")
+    if extension:
+        matches = [
+            user for user in users
+            if str(user.get("extension", "")).lstrip("0") == extension
+        ]
+        if len(matches) == 1:
+            return matches[0]
+    return None
+
+
 def resolve_device_user(device: dict[str, Any], user_map: dict[str, dict[str, Any]]) -> str | None:
     """Resolve a device's assigned user name from its embedded data or ID."""
     embedded = device.get("user") or device.get("assigned_user")

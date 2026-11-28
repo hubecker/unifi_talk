@@ -13,6 +13,7 @@ from .coordinator import (
     device_key,
     resolve_contact_name,
     resolve_device_user,
+    resolve_talk_user,
 )
 
 
@@ -30,11 +31,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     def add_new_entities() -> None:
         entities = []
-        for device in coordinator.data["devices"]:
-            key = device_key(device)
-            if key and key not in known_devices:
-                known_devices.add(key)
-                entities.append(TalkPhoneSensor(coordinator, entry, key))
         for user in coordinator.data.get("users", []):
             user_id = user.get("user_id")
             if not user_id:
@@ -43,6 +39,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             if key not in known_users:
                 known_users.add(key)
                 entities.append(TalkUserSensor(coordinator, entry, key))
+        for device in coordinator.data["devices"]:
+            key = device_key(device)
+            if key and key not in known_devices:
+                known_devices.add(key)
+                entities.append(TalkPhoneSensor(coordinator, entry, key))
         if entities:
             async_add_entities(entities)
 
@@ -170,6 +171,16 @@ class TalkUserSensor(_TalkSensor):
     def __init__(self, coordinator, entry, user_key: str) -> None:
         super().__init__(coordinator, entry, f"talk_user_{user_key}", "Talk-Benutzer")
         self._user_key = user_key
+        self._host = entry.data["host"]
+        user = self._user or {}
+        self._user_device_identifier = f"{self._host}_talk_user_{user_key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, self._user_device_identifier)},
+            name=f"Talk-Benutzer {user.get('name', user_key)}",
+            manufacturer="Ubiquiti",
+            model="UniFi Talk User",
+            via_device=(DOMAIN, entry.entry_id),
+        )
 
     @property
     def _user(self) -> dict | None:
@@ -244,13 +255,17 @@ class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_phone_{key}"
         device = self._device
         label = _get(device or {}, "name", "display_name", "mac") or key
+        assigned_user = resolve_talk_user(device or {}, self.coordinator.data.get("users", []))
+        parent_device = (DOMAIN, entry.entry_id)
+        if assigned_user and assigned_user.get("user_id"):
+            parent_device = (DOMAIN, f"{self._host}_talk_user_{str(assigned_user['user_id']).lower()}")
         self._attr_name = "Status"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{self._host}_{key}")},
             name=f"{label}",
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device=parent_device,
         )
 
     @property

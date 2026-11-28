@@ -1,5 +1,9 @@
 # Änderungsprotokoll
 
+## [0.2.3] - 2026-11-28
+
+- Home-Assistant-Gerätehierarchie ergänzt: UniFi Talk ist das Hauptgerät, Talk-Benutzer sind Untergeräte und zugeordnete Telefone werden darunter gruppiert.
+
 ## [0.2.2] - 2026-11-28
 
 - Eigene Entität pro Talk-Benutzer ergänzt, inklusive Anzahl und Liste anhand von ID, Durchwahl oder MAC-Adresse zugeordneter Telefone.
