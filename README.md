@@ -4,10 +4,13 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 
 ## Funktionen
 
-- Sensor **Letzter Anruf** mit Rufnummer, Richtung, Status, Zeit und Dauer als Attribute
-- Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht als Attribut
+- Sensor **Letzter Anruf** mit Kontaktname (sofern in UniFi Talk gespeichert), Rufnummer, Richtung, Status, Zeit und Dauer
+- Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
+- Eigener Status-Sensor und Home-Assistant-Gerät pro erkanntem Talk-Telefon, inklusive Modell, Firmware, IP, Erweiterung und SIP-Status als Attribute
 - Abruf alle 30 Sekunden
 - Ereignis `unifi_talk_new_call` bei einem neu erkannten Anruf
+
+Das Ereignis enthält zusätzlich `caller_name`, wenn UniFi Talk die Nummer einem gespeicherten Kontakt zuordnen kann.
 
 ## Installation
 

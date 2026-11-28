@@ -8,7 +8,11 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import UniFiTalkCoordinator
+from .coordinator import (
+    UniFiTalkCoordinator,
+    device_key,
+    resolve_contact_name,
+)
 
 
 def _get(record: dict, *keys: str):
@@ -20,7 +24,21 @@ def _get(record: dict, *keys: str):
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][entry.entry_id]
+    known_devices: set[str] = set()
+
+    def add_new_phone_entities() -> None:
+        entities = []
+        for device in coordinator.data["devices"]:
+            key = device_key(device)
+            if key and key not in known_devices:
+                known_devices.add(key)
+                entities.append(TalkPhoneSensor(coordinator, entry, key))
+        if entities:
+            async_add_entities(entities)
+
     async_add_entities([TalkCallSensor(coordinator, entry), TalkDevicesSensor(coordinator, entry)])
+    add_new_phone_entities()
+    entry.async_on_unload(coordinator.async_add_listener(add_new_phone_entities))
 
 
 class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
@@ -50,7 +68,8 @@ class TalkCallSensor(_TalkSensor):
         if not calls:
             return "Keine Anrufe"
         call = calls[0]
-        return _get(call, "from", "caller", "from_number", "caller_number") or "Unbekannt"
+        caller = _get(call, "from", "caller", "from_number", "caller_number")
+        return resolve_contact_name(self.coordinator.data["contact_map"], caller) or caller or "Unbekannt"
 
     @property
     def extra_state_attributes(self):
@@ -58,9 +77,12 @@ class TalkCallSensor(_TalkSensor):
         if not calls:
             return {"call_count": 0}
         call = calls[0]
+        caller = _get(call, "from", "caller", "from_number", "caller_number")
         return {
             "call_count": len(calls),
             "uuid": _get(call, "uuid", "id"),
+            "caller_number": caller,
+            "caller_name": resolve_contact_name(self.coordinator.data["contact_map"], caller),
             "to": _get(call, "to", "callee", "to_number", "callee_number"),
             "direction": call.get("direction"),
             "status": call.get("status"),
@@ -90,3 +112,68 @@ class TalkDevicesSensor(_TalkSensor):
              "state": _get(device, "state", "status"), "mac": device.get("mac")}
             for device in devices
         ], "talk_version": self.coordinator.data["info"].get("version") if isinstance(self.coordinator.data["info"], dict) else None}
+
+
+class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+    """Status and diagnostic attributes for one adopted Talk device."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._host = entry.data["host"]
+        self._attr_unique_id = f"{entry.entry_id}_phone_{key}"
+        device = self._device
+        label = _get(device or {}, "name", "display_name", "mac") or key
+        self._attr_name = "Status"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{self._host}_{key}")},
+            name=f"{label}",
+            manufacturer="Ubiquiti",
+            model=(device or {}).get("model") or "UniFi Talk Phone",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+
+    @property
+    def _device(self) -> dict | None:
+        return next(
+            (device for device in self.coordinator.data["devices"] if device_key(device) == self._key),
+            None,
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._device is not None
+
+    @property
+    def native_value(self):
+        device = self._device
+        if device is None:
+            return None
+        status = _get(device, "status", "state", "con_status")
+        if status is not None:
+            return str(status)
+        sip_registered = device.get("sip_reg")
+        if sip_registered is not None:
+            return "registered" if sip_registered else "not_registered"
+        return "unknown"
+
+    @property
+    def extra_state_attributes(self):
+        device = self._device
+        if device is None:
+            return {}
+        # Whitelist descriptive fields; Talk device objects can also contain keys
+        # and credentials that should never be copied into HA state attributes.
+        return {
+            "model": device.get("model"),
+            "mac": device.get("mac"),
+            "ip": _get(device, "ip", "con_ip"),
+            "firmware": _get(device, "version", "firmware_version"),
+            "last_seen": device.get("last_seen"),
+            "extension": _get(device, "ext", "extension"),
+            "user": _get(device, "user_name", "user", "user_id"),
+            "sip_registered": device.get("sip_reg"),
+            "uptime": device.get("uptime"),
+        }
