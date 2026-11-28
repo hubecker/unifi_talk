@@ -14,7 +14,10 @@
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen. Adresse, Talk-Installation und Zertifikat prüfen.",
-      "invalid_auth": "Anmeldung fehlgeschlagen. Ein lokales UniFi-OS-Konto ist erforderlich."
+      "invalid_auth": "UniFi OS hat Benutzername oder Passwort abgelehnt. Ein lokales Konto (Local Access Only) verwenden.",
+      "no_talk_access": "UniFi OS hat die Anmeldung akzeptiert, aber der Benutzer darf UniFi Talk nicht lesen. Talk-Leserechte für das lokale Konto prüfen.",
+      "rate_limited": "UniFi OS hat Anmeldeversuche vorübergehend begrenzt. Bitte einige Minuten warten und dann erneut versuchen.",
+      "session_rejected": "Die Anmeldung war erfolgreich, aber die Talk-API hat die Sitzung abgewiesen (HTTP 401). Das kann auf einen CSRF-/Sitzungstoken-Fehler oder fehlende Talk-Rechte hindeuten."
     },
     "abort": {"already_configured": "Diese Console ist bereits eingerichtet."}
   }

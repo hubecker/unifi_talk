@@ -16,17 +16,38 @@ class CannotConnect(HomeAssistantError):
 
 
 class InvalidAuth(HomeAssistantError):
-    """Invalid credentials or non-local account."""
+    """UniFi OS rejected the credentials."""
+
+
+class NoTalkAccess(HomeAssistantError):
+    """The account authenticated but cannot access UniFi Talk."""
+
+
+class RateLimited(HomeAssistantError):
+    """UniFi OS temporarily rate limited login attempts."""
+
+
+class SessionRejected(HomeAssistantError):
+    """UniFi OS accepted login but rejected the API session."""
 
 
 async def _validate(hass: HomeAssistant, data: dict) -> None:
     api = UniFiTalkApi(data[CONF_HOST], data[CONF_USERNAME], data[CONF_PASSWORD], data[CONF_VERIFY_SSL])
     try:
+        await api.async_login()
+        user_info = await api.async_get("/proxy/talk/api/user/info")
+        if isinstance(user_info, dict) and user_info.get("user_has_talk_view_permissions") is False:
+            raise NoTalkAccess
         await api.async_get("/proxy/talk/api/info")
     except UniFiTalkApiError as err:
-        message = str(err)
-        if "401" in message or "403" in message or "Login failed" in message:
+        if err.stage == "login" and err.status == 401:
             raise InvalidAuth from err
+        if err.stage == "login" and err.status == 429:
+            raise RateLimited from err
+        if err.stage == "api" and err.status == 403:
+            raise NoTalkAccess from err
+        if err.stage == "api" and err.status == 401:
+            raise SessionRejected from err
         raise CannotConnect from err
     finally:
         await api.async_close()
@@ -46,6 +67,12 @@ class UniFiTalkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await _validate(self.hass, user_input)
             except InvalidAuth:
                 errors["base"] = "invalid_auth"
+            except NoTalkAccess:
+                errors["base"] = "no_talk_access"
+            except RateLimited:
+                errors["base"] = "rate_limited"
+            except SessionRejected:
+                errors["base"] = "session_rejected"
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             else:
