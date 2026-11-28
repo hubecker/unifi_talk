@@ -1,5 +1,9 @@
 # Änderungsprotokoll
 
+## [0.2.2] - 2026-11-28
+
+- Eigene Entität pro Talk-Benutzer ergänzt, inklusive Anzahl und Liste anhand von ID, Durchwahl oder MAC-Adresse zugeordneter Telefone.
+
 ## [0.2.1] - 2026-11-28
 
 - Talk-Benutzer werden bei Telefonen anhand der `user_id` vor lokalen Geräte-Labels zugeordnet.

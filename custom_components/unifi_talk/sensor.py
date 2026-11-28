@@ -26,14 +26,23 @@ def _get(record: dict, *keys: str):
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][entry.entry_id]
     known_devices: set[str] = set()
+    known_users: set[str] = set()
 
-    def add_new_phone_entities() -> None:
+    def add_new_entities() -> None:
         entities = []
         for device in coordinator.data["devices"]:
             key = device_key(device)
             if key and key not in known_devices:
                 known_devices.add(key)
                 entities.append(TalkPhoneSensor(coordinator, entry, key))
+        for user in coordinator.data.get("users", []):
+            user_id = user.get("user_id")
+            if not user_id:
+                continue
+            key = str(user_id).lower()
+            if key not in known_users:
+                known_users.add(key)
+                entities.append(TalkUserSensor(coordinator, entry, key))
         if entities:
             async_add_entities(entities)
 
@@ -42,8 +51,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         TalkDevicesSensor(coordinator, entry),
         TalkUsersSensor(coordinator, entry),
     ])
-    add_new_phone_entities()
-    entry.async_on_unload(coordinator.async_add_listener(add_new_phone_entities))
+    add_new_entities()
+    entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
 
 
 class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
@@ -151,6 +160,76 @@ class TalkUsersSensor(_TalkSensor):
                 "phone_number": _get(user, "did", "phone_number"),
             })
         return {"users": users}
+
+
+class TalkUserSensor(_TalkSensor):
+    """One entity per Talk user, including phones assigned to that user."""
+
+    _attr_icon = "mdi:account-voice"
+
+    def __init__(self, coordinator, entry, user_key: str) -> None:
+        super().__init__(coordinator, entry, f"talk_user_{user_key}", "Talk-Benutzer")
+        self._user_key = user_key
+
+    @property
+    def _user(self) -> dict | None:
+        return next((
+            user for user in self.coordinator.data.get("users", [])
+            if str(user.get("user_id", "")).lower() == self._user_key
+        ), None)
+
+    @property
+    def native_value(self):
+        user = self._user
+        if user is None:
+            return None
+        return user.get("extension") or user.get("name")
+
+    @property
+    def name(self) -> str:
+        user = self._user
+        return f"Talk-Benutzer {user.get('name')}" if user else "Talk-Benutzer"
+
+    @property
+    def extra_state_attributes(self):
+        user = self._user
+        if user is None:
+            return {}
+        user_id = str(user.get("user_id", "")).lower()
+        extension = str(user.get("extension", "")).lstrip("0")
+        user_macs = {str(mac).lower() for mac in user.get("device_macs", [])}
+        assigned_devices = []
+        for device in self.coordinator.data.get("devices", []):
+            device_ids = {
+                str(device.get(key)).lower()
+                for key in ("user_id", "user_uuid", "assigned_user_id", "owner_id", "is_assigned")
+                if device.get(key) not in (None, "", False)
+            }
+            embedded = device.get("user") or device.get("assigned_user")
+            if isinstance(embedded, dict):
+                device_ids.update(
+                    str(embedded[key]).lower()
+                    for key in ("uuid", "user_uuid", "user_id", "unique_id", "ulp_id", "id")
+                    if embedded.get(key) is not None
+                )
+            device_ext = str(device.get("ext") or device.get("extension") or "").lstrip("0")
+            device_mac = str(device.get("mac", "")).lower()
+            if (user_id and user_id in device_ids) or (extension and extension == device_ext) or (device_mac and device_mac in user_macs):
+                assigned_devices.append({
+                    "name": _get(device, "display_name", "name", "mac"),
+                    "model": device.get("model"),
+                    "mac": device.get("mac"),
+                    "extension": _get(device, "ext", "extension"),
+                    "ip": _get(device, "ip", "con_ip"),
+                    "sip_registered": device.get("sip_reg"),
+                })
+        return {
+            "user_id": user.get("user_id"),
+            "extension": user.get("extension"),
+            "phone_number": user.get("phone_number"),
+            "assigned_device_count": len(assigned_devices),
+            "assigned_devices": assigned_devices,
+        }
 
 
 class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):

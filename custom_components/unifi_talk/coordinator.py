@@ -211,12 +211,28 @@ def build_talk_users(users: list[dict[str, Any]], number_records: list[dict[str,
         )
         extension = user.get("ext") or user.get("extension") or record.get("ext") or record.get("extension")
         phone_number = user.get("did") or user.get("phone_number") or record.get("did") or record.get("phone_number")
+        assigned_devices = user.get("devices") or record.get("devices") or record.get("device")
+        if isinstance(assigned_devices, dict):
+            assigned_devices = [assigned_devices]
+        device_macs = []
+        if isinstance(assigned_devices, list):
+            for assigned_device in assigned_devices:
+                mac = (
+                    assigned_device.get("mac") or assigned_device.get("device_mac") or assigned_device.get("mac_address")
+                    if isinstance(assigned_device, dict) else assigned_device
+                )
+                if isinstance(mac, str) and mac:
+                    device_macs.append(mac.lower())
+        if isinstance(record.get("mac"), str) and record["mac"]:
+            device_macs.append(record["mac"].lower())
         key = str(user_id or f"{name}|{extension or ''}")
+        previous = result.get(key, {})
         result[key] = {
             "name": name,
             "user_id": user_id,
-            "extension": extension,
-            "phone_number": phone_number,
+            "extension": extension or previous.get("extension"),
+            "phone_number": phone_number or previous.get("phone_number"),
+            "device_macs": sorted(set(device_macs) | set(previous.get("device_macs", []))),
         }
     return list(result.values())
 
