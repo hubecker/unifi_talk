@@ -10,7 +10,26 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 - Abruf alle 30 Sekunden
 - Ereignis `unifi_talk_new_call` bei einem neu erkannten Anruf
 
-Das Ereignis enthält zusätzlich `caller_name`, wenn UniFi Talk die Nummer einem gespeicherten Kontakt zuordnen kann.
+Der Sensor **Letzter Anruf** verwendet den Kontaktname als Zustand, wenn UniFi Talk die Nummer zuordnen kann; andernfalls zeigt er die Rufnummer. Das Ereignis `unifi_talk_new_call` enthält zusätzlich `caller_name`, sofern ein Kontakt gefunden wurde, sowie die vom Talk-Call-Log gelieferten Anruffelder.
+
+Für jedes über die Talk-API erkannte Telefon wird in Home Assistant ein eigenes Gerät mit einem Sensor **Status** angelegt. Als Attribute erscheinen Modell, MAC-Adresse, IP, Firmware, letzte Sichtung, Durchwahl, Benutzer, SIP-Registrierung und Laufzeit, sofern UniFi die jeweiligen Werte liefert. Neu hinzugefügte Telefone werden nach dem nächsten Abruf erkannt.
+
+### Beispiel: Benachrichtigung bei einem neuen Anruf
+
+```yaml
+automation:
+  - alias: "UniFi Talk: neuer Anruf"
+    trigger:
+      - platform: event
+        event_type: unifi_talk_new_call
+    action:
+      - service: notify.notify
+        data:
+          title: "UniFi Talk"
+          message: >-
+            Anruf von {{ trigger.event.data.caller_name
+              | default(trigger.event.data.get('from', 'Unbekannt'), true) }}
+```
 
 ## Installation
 
