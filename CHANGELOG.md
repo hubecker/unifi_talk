@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [0.2.4] - 2026-11-28
+
+- Gerätehierarchie in Gruppen **Phones** und **Users** geändert.
+- Telefonfelder **Person**, **Phone line**, **Status** und **Extension** als eigene Entitäten ergänzt.
+
 ## [0.2.3] - 2026-11-28
 
 - Home-Assistant-Gerätehierarchie ergänzt: UniFi Talk ist das Hauptgerät, Talk-Benutzer sind Untergeräte und zugeordnete Telefone werden darunter gruppiert.
