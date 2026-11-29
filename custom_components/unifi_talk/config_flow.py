@@ -4,11 +4,19 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import UniFiTalkApi, UniFiTalkApiError
-from .const import CONF_VERIFY_SSL, DOMAIN
+from .const import (
+    CONF_SERVICE_KIND,
+    CONF_VERIFY_SSL,
+    DOMAIN,
+    SERVICE_PHONES,
+    SERVICE_USERS,
+    SUBENTRY_PHONE,
+    SUBENTRY_USER,
+)
 
 
 class CannotConnect(HomeAssistantError):
@@ -56,6 +64,26 @@ async def _validate(hass: HomeAssistant, data: dict) -> None:
 class UniFiTalkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry):
+        """Phones and Users services own their dynamically discovered items."""
+        if config_entry.data.get(CONF_SERVICE_KIND) == SERVICE_PHONES:
+            return {SUBENTRY_PHONE: ManagedDeviceSubentryFlow}
+        if config_entry.data.get(CONF_SERVICE_KIND) == SERVICE_USERS:
+            return {SUBENTRY_USER: ManagedDeviceSubentryFlow}
+        return {}
+
+    async def async_step_import(self, user_input):
+        """Create an internal Phones or Users service entry."""
+        kind = user_input.get("service_kind")
+        if kind not in ("phones", "users") or not user_input.get("parent_entry_id"):
+            return self.async_abort(reason="invalid_import")
+        return self.async_create_entry(
+            title="Phones" if kind == "phones" else "Users",
+            data=user_input,
+        )
+
     async def async_step_user(self, user_input=None):
         errors = {}
         if user_input is not None:
@@ -84,3 +112,10 @@ class UniFiTalkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Optional(CONF_VERIFY_SSL, default=False): bool,
         })
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+
+class ManagedDeviceSubentryFlow(config_entries.ConfigSubentryFlow):
+    """Subentries are discovered from the Talk API, not entered manually."""
+
+    async def async_step_user(self, user_input=None):
+        return self.async_abort(reason="managed_by_integration")
