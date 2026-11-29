@@ -106,9 +106,10 @@ class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
         self._attr_name = name
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name=f"UniFi Talk ({entry.data['host']})",
+            name="UniFi Talk",
             manufacturer="Ubiquiti",
-            model="UniFi Talk",
+            model="System",
+            suggested_area="Einstellungen",
         )
 
 
@@ -220,6 +221,7 @@ class TalkDevicesSensor(_TalkSensor):
             name="Phones",
             manufacturer="Ubiquiti",
             model="UniFi Talk Phones",
+            suggested_area="Phones",
             via_device=(DOMAIN, entry.entry_id),
         )
 
@@ -251,6 +253,7 @@ class TalkUsersSensor(_TalkSensor):
             name="Users",
             manufacturer="Ubiquiti",
             model="UniFi Talk Users",
+            suggested_area="Users",
             via_device=(DOMAIN, entry.entry_id),
         )
 
@@ -296,6 +299,7 @@ class TalkUserSensor(_TalkSensor):
             name=f"Talk-Benutzer {user.get('name', user_key)}",
             manufacturer="Ubiquiti",
             model="UniFi Talk User",
+            suggested_area="Users",
             via_device=(DOMAIN, f"{entry.entry_id}_users"),
         )
 
@@ -389,6 +393,7 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             name=_get(device or {}, "display_name", "name", "mac") or key,
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
+            suggested_area="Phones",
             via_device=(DOMAIN, f"{entry.entry_id}_phones"),
         )
 
@@ -440,6 +445,7 @@ class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
             name=f"{label}",
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
+            suggested_area="Phones",
             via_device=(DOMAIN, f"{entry.entry_id}_phones"),
         )
 
