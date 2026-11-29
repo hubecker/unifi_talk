@@ -1,5 +1,12 @@
 # Änderungsprotokoll
 
+## [Unreleased]
+
+- Sensor **Call logs** mit den Anrufen der aktuell abgerufenen Talk-API-Protokollseite ergänzt.
+- Sensor **Talk-Systeminfo** zeigt Talk-Version, Region, Feature-Flags und Systemidentität.
+- **Phone line** wird über Rufnummernzuweisungen aus `/number/list` und Geräte-MAC, Benutzer-ID oder Durchwahl aufgelöst.
+- Benutzer- und Telefon-Entity-IDs enthalten nicht mehr die IP-Adresse der UniFi-Console; bestehende IDs werden bei freier Ziel-ID umbenannt.
+
 ## [0.2.4] - 2026-11-28
 
 - Gerätehierarchie in Gruppen **Phones** und **Users** geändert.
