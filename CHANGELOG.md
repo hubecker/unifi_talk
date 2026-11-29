@@ -1,5 +1,12 @@
 # Änderungsprotokoll
 
+## [2.0.12] - 2026-11-29
+
+- **Phones** und **Users** werden als eigene UniFi-Talk-Dienste mit Telefonen und Benutzern als Untereinträgen dargestellt, wie bei Integrationen mit gruppierten Konfigurationseinträgen.
+- Vorhandene Geräte werden in die neuen Dienste verschoben; Geräte-IDs und manuell festgelegte Bereiche bleiben erhalten.
+- Der Gerätebaum verwendet keine `via_device_id`-Verknüpfungen für diese logischen Gruppen.
+- Home-Assistant-Bereiche werden nicht automatisch angelegt oder geändert.
+
 ## [2.0.11] - 2026-11-29
 
 - Gerätehierarchie auf **UniFi Talk** als Wurzel mit den Kindern **Phones**, **Users** und **UniFi Talk system** umgestellt; Telefone und Benutzer hängen jeweils unter ihrer Gruppe.
