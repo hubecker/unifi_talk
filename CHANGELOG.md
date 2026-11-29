@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.10] - 2026-11-29
+
+- Bereiche **Einstellungen**, **Phones** und **Users** werden angelegt und die Integration-Geräte ihrer Funktion entsprechend zugeordnet.
+- Bereits registrierte Geräte werden beim Laden der Integration in die passenden Bereiche verschoben.
+
 ## [2.0.9] - 2026-11-29
 
 - Geräte erhalten Bereichsvorschläge: **Einstellungen** für das System, **Phones** für Telefone und **Users** für Benutzer.
