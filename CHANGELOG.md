@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.11] - 2026-11-29
+
+- Gerätehierarchie auf **UniFi Talk** als Wurzel mit den Kindern **Phones**, **Users** und **UniFi Talk system** umgestellt; Telefone und Benutzer hängen jeweils unter ihrer Gruppe.
+- Keine Home-Assistant-Bereiche werden angelegt oder verändert; Bereiche bleiben vollständig vom Benutzer verwaltet.
+
 ## [2.0.10] - 2026-11-29
 
 - Bereiche **Einstellungen**, **Phones** und **Users** werden angelegt und die Integration-Geräte ihrer Funktion entsprechend zugeordnet.
