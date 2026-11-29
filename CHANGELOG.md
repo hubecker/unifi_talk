@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.15] - 2026-11-29
+
+- **Phone line** liest E.164-DIDs aus `/number/list`, auch aus verschachtelten Benutzer- und Gerätedaten. Eine Extension wird nur angezeigt, wenn UniFi keine zugewiesene Rufnummer liefert.
+
+
 ## [2.0.14] - 2026-11-29
 
 - **Phone line** ignoriert leere API-Felder und zeigt verlässlich eine zugewiesene Rufnummer oder ersatzweise die Telefon-Durchwahl.
