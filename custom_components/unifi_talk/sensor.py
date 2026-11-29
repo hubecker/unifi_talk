@@ -414,7 +414,10 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             if phone_line is not None:
                 return phone_line
             user = resolve_talk_user(device, self.coordinator.data.get("users", []))
-            return user.get("phone_number") if user else None
+            return (
+                (user.get("phone_number") if user else None)
+                or _get(device, "user_line", "user_line2", "ext", "extension")
+            )
         return _get(device, "ext", "extension")
 
 
