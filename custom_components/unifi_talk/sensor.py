@@ -1,8 +1,10 @@
 """Sensors for UniFi Talk."""
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType
@@ -10,7 +12,15 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
-from .const import DOMAIN
+from .const import (
+    CONF_PARENT_ENTRY_ID,
+    CONF_SERVICE_KIND,
+    DOMAIN,
+    SERVICE_PHONES,
+    SERVICE_USERS,
+    SUBENTRY_PHONE,
+    SUBENTRY_USER,
+)
 from .coordinator import (
     UniFiTalkCoordinator,
     device_key,
@@ -29,33 +39,23 @@ def _get(record: dict, *keys: str):
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
+    service_kind = entry.data.get(CONF_SERVICE_KIND)
+    if service_kind:
+        parent_entry = hass.config_entries.async_get_entry(entry.data[CONF_PARENT_ENTRY_ID])
+        coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][parent_entry.entry_id]
+        await _async_setup_group(hass, entry, parent_entry, coordinator, async_add_entities)
+        return
+
     coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][entry.entry_id]
     device_registry = dr.async_get(hass)
-    root = device_registry.async_get_or_create(
+    system = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
-        name="UniFi Talk",
+        name="UniFi Talk system",
         manufacturer="Ubiquiti",
-        model="UniFi Talk",
+        model="System",
         entry_type=DeviceEntryType.SERVICE,
     )
-    coordinator.device_registry_ids = {"root": root.id}
-    for key, name, model in (
-        ("phones", "Phones", "UniFi Talk Phones"),
-        ("users", "Users", "UniFi Talk Users"),
-        ("system", "UniFi Talk system", "System"),
-    ):
-        device = device_registry.async_get_or_create(
-            config_entry_id=entry.entry_id,
-            identifiers={(DOMAIN, f"{entry.entry_id}_{key}")},
-            name=name,
-            manufacturer="Ubiquiti",
-            model=model,
-            via_device_id=root.id,
-        )
-        coordinator.device_registry_ids[key] = device.id
-    known_devices: set[str] = set()
-    known_users: set[str] = set()
 
     # Entity IDs created before the Phones/Users layout included the host in
     # the device name. Preserve unique IDs but move those entities to stable,
@@ -89,28 +89,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         if current_id and current_id != target_id and target_entry is None:
             registry.async_update_entity(current_id, new_entity_id=target_id)
 
-    def add_new_entities() -> None:
-        entities = []
-        for user in coordinator.data.get("users", []):
-            user_id = user.get("user_id")
-            if not user_id:
-                continue
-            key = str(user_id).lower()
-            if key not in known_users:
-                known_users.add(key)
-                entities.append(TalkUserSensor(coordinator, entry, key))
-        for device in coordinator.data["devices"]:
-            key = device_key(device)
-            if key and key not in known_devices:
-                known_devices.add(key)
-                entities.append(TalkPhoneSensor(coordinator, entry, key))
-                entities.extend(
-                    TalkPhoneDetailSensor(coordinator, entry, key, field)
-                    for field in ("person", "phone_line", "extension")
-                )
-        if entities:
-            async_add_entities(entities)
-
     async_add_entities([
         TalkCallSensor(coordinator, entry),
         TalkCallLogsSensor(coordinator, entry),
@@ -118,8 +96,113 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         TalkDevicesSensor(coordinator, entry),
         TalkUsersSensor(coordinator, entry),
     ])
-    add_new_entities()
-    entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
+
+
+def _group_subentry_id(kind: str, key: str) -> str:
+    """Stable config-subentry identifier for one phone or Talk user."""
+    return slugify(f"{kind}_{key}")
+
+
+async def _async_setup_group(
+    hass: HomeAssistant,
+    group_entry: ConfigEntry,
+    parent_entry: ConfigEntry,
+    coordinator: UniFiTalkCoordinator,
+    async_add_entities,
+) -> None:
+    """Register one device entity under its Phones or Users service entry."""
+    is_phone_group = group_entry.data[CONF_SERVICE_KIND] == SERVICE_PHONES
+    registry = dr.async_get(hass)
+    known = {subentry.subentry_id for subentry in group_entry.subentries.values()}
+    active: set[str] = set()
+
+    def add_records() -> None:
+        records = coordinator.data.get("devices", []) if is_phone_group else coordinator.data.get("users", [])
+        entities_by_subentry: dict[str, list[SensorEntity]] = {}
+        for record in records:
+            key = device_key(record) if is_phone_group else str(record.get("user_id") or "").lower()
+            if not key:
+                continue
+            kind = SUBENTRY_PHONE if is_phone_group else SUBENTRY_USER
+            subentry_id = _group_subentry_id(kind, key)
+            if subentry_id in active:
+                continue
+            label = (
+                _get(record, "display_name", "name", "mac") or key
+                if is_phone_group
+                else record.get("name") or record.get("extension") or key
+            )
+            if subentry_id not in known:
+                subentry = ConfigSubentry(
+                    data=MappingProxyType({"key": key}),
+                    subentry_id=subentry_id,
+                    subentry_type=kind,
+                    title=str(label),
+                    unique_id=key,
+                )
+                hass.config_entries.async_add_subentry(group_entry, subentry)
+                known.add(subentry_id)
+            active.add(subentry_id)
+            old_identifier = (
+                f"{parent_entry.data['host']}_{key}"
+                if is_phone_group
+                else f"{parent_entry.data['host']}_talk_user_{key}"
+            )
+            old_device = registry.async_get_device_by_identifier(
+                (DOMAIN, old_identifier), parent_entry.entry_id
+            )
+            if old_device:
+                # Move the existing registry device so its area, name and
+                # device id survive the service-group migration.
+                registry.async_update_device(
+                    old_device.id,
+                    new_config_entry_id=group_entry.entry_id,
+                    new_config_subentry_id=subentry_id,
+                )
+            else:
+                registry.async_get_or_create(
+                    config_entry_id=group_entry.entry_id,
+                    config_subentry_id=subentry_id,
+                    identifiers={(DOMAIN, old_identifier)},
+                    name=str(label),
+                    manufacturer="Ubiquiti",
+                    model=(record.get("model") or "UniFi Talk Phone") if is_phone_group else "UniFi Talk User",
+                )
+            entities: list[SensorEntity]
+            if is_phone_group:
+                entities = [
+                    TalkPhoneSensor(coordinator, parent_entry, key, old_identifier)
+                ]
+                entities.extend(
+                    TalkPhoneDetailSensor(
+                        coordinator, parent_entry, key, field, old_identifier
+                    )
+                    for field in ("person", "phone_line", "extension")
+                )
+            else:
+                entities = [TalkUserSensor(coordinator, parent_entry, key, old_identifier)]
+            entities_by_subentry[subentry_id] = entities
+        for subentry_id, entities in entities_by_subentry.items():
+            async_add_entities(entities, config_subentry_id=subentry_id)
+
+        # Remove only the empty virtual group devices created by v2.0.11.
+        # Physical phones and users are moved in place above, preserving their
+        # registry IDs and user-assigned areas.
+        entity_registry = er.async_get(hass)
+        legacy_identifiers = {
+            f"{parent_entry.entry_id}_phones",
+            f"{parent_entry.entry_id}_users",
+            f"{parent_entry.entry_id}_system",
+        }
+        for identifier in legacy_identifiers:
+            legacy = registry.async_get_device_by_identifier(
+                (DOMAIN, identifier), parent_entry.entry_id
+            )
+            if legacy and not er.async_entries_for_device(entity_registry, legacy.id):
+                registry.async_remove_device(legacy.id)
+
+    add_records()
+    group_entry.async_on_unload(coordinator.async_add_listener(add_records))
 
 
 class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
@@ -130,11 +213,11 @@ class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = name
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}_system")},
+            identifiers={(DOMAIN, entry.entry_id)},
             name="UniFi Talk system",
             manufacturer="Ubiquiti",
             model="System",
-            via_device_id=coordinator.device_registry_ids["root"],
+            entry_type=DeviceEntryType.SERVICE,
         )
 
 
@@ -241,13 +324,6 @@ class TalkDevicesSensor(_TalkSensor):
 
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "device_count", "Telefoniegeräte")
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}_phones")},
-            name="Phones",
-            manufacturer="Ubiquiti",
-            model="UniFi Talk Phones",
-            via_device_id=coordinator.device_registry_ids["root"],
-        )
 
     @property
     def native_value(self):
@@ -272,13 +348,6 @@ class TalkUsersSensor(_TalkSensor):
 
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "talk_users", "Talk-Benutzer")
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry.entry_id}_users")},
-            name="Users",
-            manufacturer="Ubiquiti",
-            model="UniFi Talk Users",
-            via_device_id=coordinator.device_registry_ids["root"],
-        )
 
     @property
     def native_value(self):
@@ -309,20 +378,18 @@ class TalkUserSensor(_TalkSensor):
 
     _attr_icon = "mdi:account-voice"
 
-    def __init__(self, coordinator, entry, user_key: str) -> None:
+    def __init__(self, coordinator, entry, user_key: str, device_identifier: str) -> None:
         super().__init__(coordinator, entry, f"talk_user_{user_key}", "Talk-Benutzer")
         self._user_key = user_key
-        self._host = entry.data["host"]
         user = self._user or {}
         user_name = user.get("name") or user.get("extension") or user_key
         self._attr_suggested_object_id = f"unifi_talk_benutzer_{slugify(str(user_name))}"
-        self._user_device_identifier = f"{self._host}_talk_user_{user_key}"
+        self._user_device_identifier = device_identifier
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._user_device_identifier)},
             name=f"Talk-Benutzer {user.get('name', user_key)}",
             manufacturer="Ubiquiti",
             model="UniFi Talk User",
-            via_device_id=coordinator.device_registry_ids["users"],
         )
 
     @property
@@ -391,7 +458,9 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, entry, key: str, field: str) -> None:
+    def __init__(
+        self, coordinator, entry, key: str, field: str, device_identifier: str,
+    ) -> None:
         super().__init__(coordinator)
         self._key = key
         self._field = field
@@ -408,14 +477,12 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             "phone_line": "mdi:phone",
             "extension": "mdi:dialpad",
         }[field]
-        self._host = entry.data["host"]
         device = self._device
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{self._host}_{key}")},
+            identifiers={(DOMAIN, device_identifier)},
             name=_get(device or {}, "display_name", "name", "mac") or key,
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
-            via_device_id=coordinator.device_registry_ids["phones"],
         )
 
     @property
@@ -452,21 +519,22 @@ class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str) -> None:
+    def __init__(
+        self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str,
+        device_identifier: str,
+    ) -> None:
         super().__init__(coordinator)
         self._key = key
-        self._host = entry.data["host"]
         self._attr_unique_id = f"{entry.entry_id}_phone_{key}"
         device = self._device
         label = _get(device or {}, "name", "display_name", "mac") or key
         self._attr_name = "Status"
         self._attr_suggested_object_id = f"unifi_talk_{slugify(str(label))}_status"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{self._host}_{key}")},
+            identifiers={(DOMAIN, device_identifier)},
             name=f"{label}",
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
-            via_device_id=coordinator.device_registry_ids["phones"],
         )
 
     @property
