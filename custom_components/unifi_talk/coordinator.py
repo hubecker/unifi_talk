@@ -278,13 +278,23 @@ def build_phone_line_map(number_records: list[dict[str, Any]]) -> dict[str, str]
 
 
 def resolve_phone_line(device: dict[str, Any], phone_line_map: dict[str, str]) -> str | None:
-    """Resolve a device's direct line from its own data or number assignments."""
-    for key in ("phone_number", "phone_numbers", "did", "line", "line_number"):
-        value = device.get(key)
+    """Resolve a device's phone line, falling back to its Talk extension."""
+    def line_text(value: Any) -> str | None:
+        if isinstance(value, dict):
+            value = _get_user_value(
+                value, "phone_number", "phoneNumber", "did", "number", "line", "extension", "ext"
+            )
         if isinstance(value, list):
-            value = next((item for item in value if item), None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+            value = next((item for item in value if item not in (None, "")), None)
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    for key in ("phone_number", "phone_numbers", "did", "line", "line_number", "user_line", "user_line2"):
+        value = line_text(device.get(key))
+        if value:
+            return value
     mac = device.get("mac")
     if mac:
         line = phone_line_map.get(f"device:{str(mac).lower()}")
@@ -298,7 +308,8 @@ def resolve_phone_line(device: dict[str, Any], phone_line_map: dict[str, str]) -
                 return line
     extension = device.get("ext") or device.get("extension")
     if extension is not None:
-        return phone_line_map.get(f"ext:{str(extension).lower().lstrip('0') or '0'}")
+        mapped_line = phone_line_map.get(f"ext:{str(extension).lower().lstrip('0') or '0'}")
+        return line_text(mapped_line) or line_text(extension)
     return None
 
 
