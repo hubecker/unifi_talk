@@ -1,6 +1,6 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 2.0.12
+**Version:** 2.0.13
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
@@ -11,7 +11,7 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 - Sensor **Talk-Systeminfo** mit Talk-Version, Region, Feature-Flags und Systemidentität
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
-- Auf der Integrationsseite erscheinen **Phones** und **Users** als eigene Dienste mit den zugehörigen Telefonen bzw. Benutzern; **UniFi Talk system** bleibt der Systemdienst
+- Auf der Integrationsseite erscheinen **Phones**, **Users** und **Call logs** als eigene Dienste; **UniFi Talk system** bleibt der Systemdienst
 - Jedes Telefon hat eigene Entitäten **Person**, **Phone line**, **Status** und **Extension**
 - Telefone und Talk-Benutzer bleiben eigene Home-Assistant-Geräte. Bestehende Geräte werden bei der Gruppierung in die jeweiligen Dienste verschoben, wobei Geräte-IDs und manuell gesetzte Bereiche erhalten bleiben.
 - Home-Assistant-Bereiche werden nicht angelegt oder geändert und bleiben vom Benutzer festgelegt.
