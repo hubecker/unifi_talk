@@ -7,11 +7,14 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 ## Funktionen
 
 - Sensor **Letzter Anruf** mit Kontaktname (sofern in UniFi Talk gespeichert), Rufnummer, Richtung, Status, Zeit und Dauer
+- Sensor **Call logs** mit den Anrufen der aktuellen Talk-API-Protokollseite
+- Sensor **Talk-Systeminfo** mit Talk-Version, Region, Feature-Flags und Systemidentität
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
 - Geräte werden unter den Gruppen **Phones** und **Users** am UniFi-Talk-Hauptgerät organisiert
 - Jedes Telefon hat eigene Entitäten **Person**, **Phone line**, **Status** und **Extension**
 - Talk-Benutzer erscheinen als eigene Geräte unter **Users**; Telefone liegen unter **Phones**
+- Benutzer- und Telefon-Entity-IDs bleiben unabhängig von der IP-Adresse der Console
 - Eigener Status-Sensor und Home-Assistant-Gerät pro erkanntem Talk-Telefon, inklusive Modell, Firmware, IP, Erweiterung und SIP-Status als Attribute
 - Abruf alle 30 Sekunden
 - Ereignis `unifi_talk_new_call` bei einem neu erkannten Anruf
