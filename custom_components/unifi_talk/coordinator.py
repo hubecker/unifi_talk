@@ -210,7 +210,16 @@ def build_talk_users(users: list[dict[str, Any]], number_records: list[dict[str,
             or record.get("user_id")
         )
         extension = user.get("ext") or user.get("extension") or record.get("ext") or record.get("extension")
-        phone_number = user.get("did") or user.get("phone_number") or record.get("did") or record.get("phone_number")
+        phone_number = (
+            user.get("did") or user.get("phone_number")
+            or record.get("did") or record.get("phone_number")
+        )
+        if not phone_number:
+            did_list = user.get("did_list") or record.get("did_list") or []
+            if isinstance(did_list, str):
+                phone_number = did_list.strip() or None
+            elif isinstance(did_list, list):
+                phone_number = next((str(value).strip() for value in did_list if value and str(value).strip()), None)
         assigned_devices = user.get("devices") or record.get("devices") or record.get("device")
         if isinstance(assigned_devices, dict):
             assigned_devices = [assigned_devices]
@@ -279,14 +288,18 @@ def build_phone_line_map(number_records: list[dict[str, Any]]) -> dict[str, str]
         line = next((did for did in dids if did.startswith("+")), dids[0])
 
         for node in nodes:
-            for key in ("user_id", "assigned_user_id", "uuid", "user_uuid", "unique_id", "ulp_id", "owner_id"):
+            for key in ("user_id", "assigned_user_id", "uuid", "user_uuid", "unique_id", "ulp_id", "owner_id", "member_id"):
                 value = node.get(key)
                 if value is not None:
                     result[f"user:{str(value).lower()}"] = line
+            for member_id in node.get("member_list", []) or []:
+                result[f"user:{str(member_id).lower()}"] = line
             for key in ("ext", "extension"):
                 extension = node.get(key)
                 if extension is not None:
                     result[f"ext:{str(extension).lower().lstrip('0') or '0'}"] = line
+            for extension in node.get("ext_list", []) or []:
+                result[f"ext:{str(extension).lower().lstrip('0') or '0'}"] = line
             for key in ("mac", "device_mac", "mac_address"):
                 mac = node.get(key)
                 if isinstance(mac, str) and mac.strip():
@@ -512,7 +525,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "contact_map": contact_map,
                 "users": build_talk_users(users, number_assignments),
                 "user_map": build_user_map(users, number_assignments),
-                "phone_line_map": build_phone_line_map(number_assignments),
+                "phone_line_map": build_phone_line_map([*number_assignments, *users]),
             }
         except UniFiTalkApiError as err:
             raise UpdateFailed(str(err)) from err
