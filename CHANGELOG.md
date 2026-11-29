@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## [2.0.20] - 2026-11-29
+
+- **Phone line** zeigt keine interne Extension mehr als Rufnummer; ohne zugewiesene DID bleibt der Wert unbekannt.
+- Die Extension wird weiterhin ausschließlich über die eigene **Extension**-Entität angezeigt.
+
+
 ## [2.0.19] - 2026-11-29
 
 - **Phone line** berücksichtigt DID-Listen aus `/users` sowie Rufnummern von Ringgruppen für deren Mitglieder.
