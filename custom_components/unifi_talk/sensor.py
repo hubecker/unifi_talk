@@ -18,6 +18,7 @@ from .const import (
     DOMAIN,
     SERVICE_PHONES,
     SERVICE_USERS,
+    SERVICE_CALL_LOGS,
     SUBENTRY_PHONE,
     SUBENTRY_USER,
 )
@@ -43,6 +44,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     if service_kind:
         parent_entry = hass.config_entries.async_get_entry(entry.data[CONF_PARENT_ENTRY_ID])
         coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][parent_entry.entry_id]
+        if service_kind == SERVICE_CALL_LOGS:
+            registry = dr.async_get(hass)
+            registry.async_get_or_create(
+                config_entry_id=entry.entry_id,
+                identifiers={(DOMAIN, f"{parent_entry.entry_id}_call_logs")},
+                name="Call logs",
+                manufacturer="Ubiquiti",
+                model="UniFi Talk Call logs",
+                entry_type=DeviceEntryType.SERVICE,
+            )
+            async_add_entities([TalkCallLogsSensor(coordinator, parent_entry, entry)])
+            return
         await _async_setup_group(hass, entry, parent_entry, coordinator, async_add_entities)
         return
 
@@ -91,7 +104,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     async_add_entities([
         TalkCallSensor(coordinator, entry),
-        TalkCallLogsSensor(coordinator, entry),
         TalkSystemSensor(coordinator, entry),
         TalkDevicesSensor(coordinator, entry),
         TalkUsersSensor(coordinator, entry),
@@ -208,15 +220,24 @@ async def _async_setup_group(
 class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str, name: str) -> None:
+    def __init__(
+        self,
+        coordinator: UniFiTalkCoordinator,
+        entry: ConfigEntry,
+        key: str,
+        name: str,
+        device_entry: ConfigEntry | None = None,
+    ) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = name
+        device_entry = device_entry or entry
+        is_call_log_service = device_entry.data.get(CONF_SERVICE_KIND) == SERVICE_CALL_LOGS
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="UniFi Talk system",
+            identifiers={(DOMAIN, f"{entry.entry_id}_call_logs" if is_call_log_service else device_entry.entry_id)},
+            name="Call logs" if is_call_log_service else "UniFi Talk system",
             manufacturer="Ubiquiti",
-            model="System",
+            model="UniFi Talk Call logs" if is_call_log_service else "System",
             entry_type=DeviceEntryType.SERVICE,
         )
 
@@ -263,8 +284,8 @@ class TalkCallLogsSensor(_TalkSensor):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:phone-log"
 
-    def __init__(self, coordinator, entry) -> None:
-        super().__init__(coordinator, entry, "call_logs", "Call logs")
+    def __init__(self, coordinator, entry, device_entry=None) -> None:
+        super().__init__(coordinator, entry, "call_logs", "Anrufe", device_entry)
 
     @property
     def native_value(self):
