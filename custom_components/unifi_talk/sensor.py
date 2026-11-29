@@ -4,8 +4,10 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import slugify
 
 from .const import DOMAIN
 from .coordinator import (
@@ -13,6 +15,7 @@ from .coordinator import (
     device_key,
     resolve_contact_name,
     resolve_device_user,
+    resolve_phone_line,
     resolve_talk_user,
 )
 
@@ -28,6 +31,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][entry.entry_id]
     known_devices: set[str] = set()
     known_users: set[str] = set()
+
+    # Entity IDs created before the Phones/Users layout included the host in
+    # the device name. Preserve unique IDs but move those entities to stable,
+    # host-independent object IDs when they are still available.
+    registry = er.async_get(hass)
+    desired_ids: dict[str, str] = {}
+    for user in coordinator.data.get("users", []):
+        user_id = user.get("user_id")
+        if user_id:
+            user_name = user.get("name") or user.get("extension") or str(user_id)
+            desired_ids[f"{entry.entry_id}_talk_user_{str(user_id).lower()}"] = (
+                f"unifi_talk_benutzer_{slugify(str(user_name))}"
+            )
+    for device in coordinator.data.get("devices", []):
+        key = device_key(device)
+        if not key:
+            continue
+        phone_name = _get(device, "name", "display_name", "mac") or key
+        desired_ids[f"{entry.entry_id}_phone_{key}"] = (
+            f"unifi_talk_{slugify(str(phone_name))}_status"
+        )
+        for field in ("person", "phone_line", "extension"):
+            field_slug = {"person": "person", "phone_line": "phone_line", "extension": "extension"}[field]
+            desired_ids[f"{entry.entry_id}_phone_{key}_{field}"] = (
+                f"unifi_talk_{slugify(str(phone_name))}_{field_slug}"
+            )
+    for unique_id, object_id in desired_ids.items():
+        current_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+        target_id = f"sensor.{object_id}"
+        target_entry = registry.async_get(target_id)
+        if current_id and current_id != target_id and target_entry is None:
+            registry.async_update_entity(current_id, new_entity_id=target_id)
 
     def add_new_entities() -> None:
         entities = []
@@ -53,6 +88,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     async_add_entities([
         TalkCallSensor(coordinator, entry),
+        TalkCallLogsSensor(coordinator, entry),
+        TalkSystemSensor(coordinator, entry),
         TalkDevicesSensor(coordinator, entry),
         TalkUsersSensor(coordinator, entry),
     ])
@@ -107,6 +144,66 @@ class TalkCallSensor(_TalkSensor):
             "status": call.get("status"),
             "time": _get(call, "time", "timestamp", "start_time"),
             "duration": call.get("duration"),
+        }
+
+
+class TalkCallLogsSensor(_TalkSensor):
+    """Recent call-log records returned by the Talk API."""
+
+    _attr_native_unit_of_measurement = "Anrufe"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:phone-log"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator, entry, "call_logs", "Call logs")
+
+    @property
+    def native_value(self):
+        return len(self.coordinator.data.get("calls", []))
+
+    @property
+    def extra_state_attributes(self):
+        calls = []
+        for call in self.coordinator.data.get("calls", []):
+            caller = _get(call, "from", "caller", "from_number", "caller_number")
+            calls.append({
+                "uuid": _get(call, "uuid", "id"),
+                "caller_number": caller,
+                "caller_name": resolve_contact_name(self.coordinator.data["contact_map"], caller),
+                "to": _get(call, "to", "callee", "to_number", "callee_number"),
+                "direction": call.get("direction"),
+                "status": call.get("status"),
+                "time": _get(call, "time", "timestamp", "start_time"),
+                "duration": call.get("duration"),
+            })
+        return {"calls": calls, "page_size": len(calls)}
+
+
+class TalkSystemSensor(_TalkSensor):
+    """UniFi Talk version and safe system information."""
+
+    _attr_icon = "mdi:information-outline"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator, entry, "system_info", "Talk-Systeminfo")
+
+    @property
+    def native_value(self):
+        info = self.coordinator.data.get("info")
+        if not isinstance(info, dict):
+            return None
+        return _get(info, "version", "talk_version", "app_version")
+
+    @property
+    def extra_state_attributes(self):
+        info = self.coordinator.data.get("info")
+        if not isinstance(info, dict):
+            return {}
+        return {
+            "version": _get(info, "version", "talk_version", "app_version"),
+            "region": _get(info, "region", "region_code"),
+            "feature_flags": _get(info, "feature_flags", "features"),
+            "system_identity": _get(info, "system_identity", "identity", "system_id", "system"),
         }
 
 
@@ -191,6 +288,8 @@ class TalkUserSensor(_TalkSensor):
         self._user_key = user_key
         self._host = entry.data["host"]
         user = self._user or {}
+        user_name = user.get("name") or user.get("extension") or user_key
+        self._attr_suggested_object_id = f"unifi_talk_benutzer_{slugify(str(user_name))}"
         self._user_device_identifier = f"{self._host}_talk_user_{user_key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._user_device_identifier)},
@@ -276,6 +375,8 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             "phone_line": "Phone line",
             "extension": "Extension",
         }[field]
+        phone_name = _get(self._device or {}, "name", "display_name", "mac") or key
+        self._attr_suggested_object_id = f"unifi_talk_{slugify(str(phone_name))}_{field}"
         self._attr_icon = {
             "person": "mdi:account",
             "phone_line": "mdi:phone",
@@ -307,7 +408,9 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             user = resolve_talk_user(device, self.coordinator.data.get("users", []))
             return user.get("name") if user else resolve_device_user(device, self.coordinator.data["user_map"])
         if self._field == "phone_line":
-            phone_line = _get(device, "phone_number", "did", "line", "line_number")
+            phone_line = resolve_phone_line(
+                device, self.coordinator.data.get("phone_line_map", {})
+            )
             if phone_line is not None:
                 return phone_line
             user = resolve_talk_user(device, self.coordinator.data.get("users", []))
@@ -328,6 +431,7 @@ class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
         device = self._device
         label = _get(device or {}, "name", "display_name", "mac") or key
         self._attr_name = "Status"
+        self._attr_suggested_object_id = f"unifi_talk_{slugify(str(label))}_status"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{self._host}_{key}")},
             name=f"{label}",
