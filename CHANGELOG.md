@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.19] - 2026-11-29
+
+- **Phone line** berücksichtigt DID-Listen aus `/users` sowie Rufnummern von Ringgruppen für deren Mitglieder.
+
+
 ## [2.0.18] - 2026-11-29
 
 - **Phone line** erhält Diagnoseattribute zu den gelieferten Rufnummern- und Extension-Feldern der `/devices`-Antwort, um Abweichungen zwischen API und Sensorwert sichtbar zu machen.
