@@ -548,6 +548,24 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             return None
         return _get(device, "ext", "extension")
 
+    @property
+    def extra_state_attributes(self):
+        """Expose safe input fields to diagnose DID resolution."""
+        if self._field != "phone_line":
+            return {}
+        device = self._device
+        if device is None:
+            return {"device_record_found": False}
+        return {
+            "device_record_found": True,
+            "api_phone_number": device.get("phone_number"),
+            "api_phone_numbers": device.get("phone_numbers"),
+            "api_user_line": device.get("user_line"),
+            "api_user_line2": device.get("user_line2"),
+            "api_extension": _get(device, "ext", "extension"),
+            "resolved_phone_line": self.native_value,
+        }
+
 
 class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     """Status and diagnostic attributes for one adopted Talk device."""
