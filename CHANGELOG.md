@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## [2.0.16] - 2026-11-29
+
+- **Call logs** erhalten zusätzlich lesbare Einträge im Format `Zeit  FROM: Nummer  STATUS: Status  DURATION: Dauer s`.
+- Die strukturierten Anrufdaten bleiben als Attribute verfügbar.
+
+
 ## [2.0.15] - 2026-11-29
 
 - **Phone line** liest E.164-DIDs aus `/number/list`, auch aus verschachtelten Benutzer- und Gerätedaten. Eine Extension wird nur angezeigt, wenn UniFi keine zugewiesene Rufnummer liefert.
