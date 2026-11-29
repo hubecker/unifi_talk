@@ -6,6 +6,7 @@
 - Sensor **Talk-Systeminfo** zeigt Talk-Version, Region, Feature-Flags und Systemidentität.
 - **Phone line** wird über Rufnummernzuweisungen aus `/number/list` und Geräte-MAC, Benutzer-ID oder Durchwahl aufgelöst; falls keine Rufnummer vorhanden ist, wird die Durchwahl angezeigt.
 - Benutzer- und Telefon-Entity-IDs enthalten nicht mehr die IP-Adresse der UniFi-Console; bestehende IDs werden bei freier Ziel-ID umbenannt.
+- Geräte erhalten Bereichsvorschläge: **Einstellungen** für das System, **Phones** für Telefone und **Users** für Benutzer.
 
 ## [0.2.4] - 2026-11-28
 
