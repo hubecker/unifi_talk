@@ -294,19 +294,30 @@ class TalkCallLogsSensor(_TalkSensor):
     @property
     def extra_state_attributes(self):
         calls = []
+        formatted_entries = []
         for call in self.coordinator.data.get("calls", []):
             caller = _get(call, "from", "caller", "from_number", "caller_number")
+            call_time = _get(call, "time", "timestamp", "start_time")
+            status = call.get("status")
+            duration = call.get("duration")
             calls.append({
                 "uuid": _get(call, "uuid", "id"),
                 "caller_number": caller,
                 "caller_name": resolve_contact_name(self.coordinator.data["contact_map"], caller),
                 "to": _get(call, "to", "callee", "to_number", "callee_number"),
                 "direction": call.get("direction"),
-                "status": call.get("status"),
-                "time": _get(call, "time", "timestamp", "start_time"),
-                "duration": call.get("duration"),
+                "status": status,
+                "time": call_time,
+                "duration": duration,
             })
-        return {"calls": calls, "page_size": len(calls)}
+            formatted_entries.append(
+                f"{call_time}  FROM: {caller}  STATUS: {status}  DURATION: {duration}s"
+            )
+        return {
+            "calls": calls,
+            "formatted_entries": formatted_entries,
+            "page_size": len(calls),
+        }
 
 
 class TalkSystemSensor(_TalkSensor):
