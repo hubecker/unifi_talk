@@ -13,18 +13,19 @@ from .const import (
     PLATFORMS,
     SERVICE_PHONES,
     SERVICE_USERS,
+    SERVICE_CALL_LOGS,
 )
 from .coordinator import UniFiTalkCoordinator
 
 
 async def _ensure_service_entries(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Create the Phones and Users services shown on the integration page."""
+    """Create the Phones, Users, and Call logs services on the integration page."""
     existing = {
         group.data.get(CONF_SERVICE_KIND)
         for group in hass.config_entries.async_entries(DOMAIN)
         if group.data.get(CONF_PARENT_ENTRY_ID) == entry.entry_id
     }
-    for kind in (SERVICE_PHONES, SERVICE_USERS):
+    for kind in (SERVICE_PHONES, SERVICE_USERS, SERVICE_CALL_LOGS):
         if kind in existing:
             continue
         await hass.config_entries.flow.async_init(
@@ -96,7 +97,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove the managed Phones and Users services with the system entry."""
+    """Remove the managed service entries with the system entry."""
     if entry.data.get(CONF_SERVICE_KIND):
         return
     for group in hass.config_entries.async_entries(DOMAIN):
