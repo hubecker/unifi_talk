@@ -533,6 +533,11 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
             user = resolve_talk_user(device, self.coordinator.data.get("users", []))
             return user.get("name") if user else resolve_device_user(device, self.coordinator.data["user_map"])
         if self._field == "phone_line":
+            # `/devices` provides the phone's primary DID directly. Prefer
+            # this before assignment-map and extension fallbacks.
+            device_phone_number = device.get("phone_number")
+            if device_phone_number is not None and str(device_phone_number).strip():
+                return str(device_phone_number).strip()
             phone_line = resolve_phone_line(device, self.coordinator.data.get("phone_line_map", {}))
             if phone_line:
                 return phone_line
