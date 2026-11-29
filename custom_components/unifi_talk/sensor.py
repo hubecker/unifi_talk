@@ -4,7 +4,8 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
@@ -25,6 +26,27 @@ def _get(record: dict, *keys: str):
         if record.get(key) is not None:
             return record[key]
     return None
+
+
+def _assign_entity_area(entity, area_name: str) -> None:
+    """Place this integration's device into its functional area."""
+    device_entry = entity.device_entry
+    if device_entry is None:
+        return
+    area = ar.async_get(entity.hass).async_get_or_create(area_name)
+    registry = dr.async_get(entity.hass)
+    if device_entry.area_id != area.id:
+        registry.async_update_device(device_entry.id, area_id=area.id)
+
+
+class _AreaAssignedEntity:
+    """Assign an integration device to its matching Home Assistant area."""
+
+    _area_name = "Einstellungen"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        _assign_entity_area(self, self._area_name)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
@@ -97,7 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
 
 
-class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+class _TalkSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
     def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str, name: str) -> None:
@@ -213,6 +235,7 @@ class TalkDevicesSensor(_TalkSensor):
 
     _attr_native_unit_of_measurement = "Geräte"
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _area_name = "Phones"
 
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "device_count", "Telefoniegeräte")
@@ -245,6 +268,7 @@ class TalkUsersSensor(_TalkSensor):
     _attr_native_unit_of_measurement = "Benutzer"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:account-multiple"
+    _area_name = "Users"
 
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "talk_users", "Talk-Benutzer")
@@ -285,6 +309,7 @@ class TalkUserSensor(_TalkSensor):
     """One entity per Talk user, including phones assigned to that user."""
 
     _attr_icon = "mdi:account-voice"
+    _area_name = "Users"
 
     def __init__(self, coordinator, entry, user_key: str) -> None:
         super().__init__(coordinator, entry, f"talk_user_{user_key}", "Talk-Benutzer")
@@ -364,10 +389,11 @@ class TalkUserSensor(_TalkSensor):
         }
 
 
-class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+class TalkPhoneDetailSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     """A separate person, line, or extension sensor for a Talk phone."""
 
     _attr_has_entity_name = True
+    _area_name = "Phones"
 
     def __init__(self, coordinator, entry, key: str, field: str) -> None:
         super().__init__(coordinator)
@@ -426,10 +452,11 @@ class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntit
         return _get(device, "ext", "extension")
 
 
-class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+class TalkPhoneSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     """Status and diagnostic attributes for one adopted Talk device."""
 
     _attr_has_entity_name = True
+    _area_name = "Phones"
 
     def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str) -> None:
         super().__init__(coordinator)
