@@ -14,6 +14,7 @@ from .const import (
     DOMAIN,
     SERVICE_PHONES,
     SERVICE_USERS,
+    SERVICE_CALL_LOGS,
     SUBENTRY_PHONE,
     SUBENTRY_USER,
 )
@@ -77,10 +78,15 @@ class UniFiTalkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_import(self, user_input):
         """Create an internal Phones or Users service entry."""
         kind = user_input.get("service_kind")
-        if kind not in ("phones", "users") or not user_input.get("parent_entry_id"):
+        if kind not in (SERVICE_PHONES, SERVICE_USERS, SERVICE_CALL_LOGS) or not user_input.get("parent_entry_id"):
             return self.async_abort(reason="invalid_import")
+        title = {
+            SERVICE_PHONES: "Phones",
+            SERVICE_USERS: "Users",
+            SERVICE_CALL_LOGS: "Call logs",
+        }[kind]
         return self.async_create_entry(
-            title="Phones" if kind == "phones" else "Users",
+            title=title,
             data=user_input,
         )
 
