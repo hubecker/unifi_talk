@@ -308,7 +308,7 @@ def build_phone_line_map(number_records: list[dict[str, Any]]) -> dict[str, str]
 
 
 def resolve_phone_line(device: dict[str, Any], phone_line_map: dict[str, str]) -> str | None:
-    """Resolve a device's phone line, falling back to its Talk extension."""
+    """Resolve an assigned DID; never present an extension as a phone line."""
     def line_text(value: Any) -> str | None:
         if isinstance(value, dict):
             for key in ("phone_number", "phoneNumber", "did", "number", "line", "extension", "ext"):
@@ -345,7 +345,8 @@ def resolve_phone_line(device: dict[str, Any], phone_line_map: dict[str, str]) -
     extension = device.get("ext") or device.get("extension")
     if extension is not None:
         mapped_line = phone_line_map.get(f"ext:{str(extension).lower().lstrip('0') or '0'}")
-        return line_text(mapped_line) or line_text(extension)
+        if mapped_line:
+            return line_text(mapped_line)
     return None
 
 
