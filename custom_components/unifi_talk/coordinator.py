@@ -281,11 +281,17 @@ def resolve_phone_line(device: dict[str, Any], phone_line_map: dict[str, str]) -
     """Resolve a device's phone line, falling back to its Talk extension."""
     def line_text(value: Any) -> str | None:
         if isinstance(value, dict):
-            value = _get_user_value(
-                value, "phone_number", "phoneNumber", "did", "number", "line", "extension", "ext"
-            )
+            for key in ("phone_number", "phoneNumber", "did", "number", "line", "extension", "ext"):
+                line = line_text(value.get(key))
+                if line:
+                    return line
+            return None
         if isinstance(value, list):
-            value = next((item for item in value if item not in (None, "")), None)
+            for item in value:
+                line = line_text(item)
+                if line:
+                    return line
+            return None
         if value is None:
             return None
         text = str(value).strip()
