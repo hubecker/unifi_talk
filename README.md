@@ -12,6 +12,7 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
 - Geräte werden unter den Gruppen **Phones** und **Users** am UniFi-Talk-Hauptgerät organisiert
+- Bereichsvorschläge für **Einstellungen**, **Phones** und **Users**; Bereiche bleiben in Home Assistant nutzerverwaltet
 - Jedes Telefon hat eigene Entitäten **Person**, **Phone line**, **Status** und **Extension**
 - Talk-Benutzer erscheinen als eigene Geräte unter **Users**; Telefone liegen unter **Phones**
 - Benutzer- und Telefon-Entity-IDs bleiben unabhängig von der IP-Adresse der Console
