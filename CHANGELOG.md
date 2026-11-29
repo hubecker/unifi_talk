@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.17] - 2026-11-29
+
+- **Phone line** liest `phone_number` direkt aus `/devices` und priorisiert die vom Telefon gelieferte Rufnummer vor Zuordnungs- und Extension-Fallbacks.
+
+
 ## [2.0.16] - 2026-11-29
 
 - **Call logs** erhalten zusätzlich lesbare Einträge im Format `Zeit  FROM: Nummer  STATUS: Status  DURATION: Dauer s`.
