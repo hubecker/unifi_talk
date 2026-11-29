@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.18] - 2026-11-29
+
+- **Phone line** erhält Diagnoseattribute zu den gelieferten Rufnummern- und Extension-Feldern der `/devices`-Antwort, um Abweichungen zwischen API und Sensorwert sichtbar zu machen.
+
+
 ## [2.0.17] - 2026-11-29
 
 - **Phone line** liest `phone_number` direkt aus `/devices` und priorisiert die vom Telefon gelieferte Rufnummer vor Zuordnungs- und Extension-Fallbacks.
