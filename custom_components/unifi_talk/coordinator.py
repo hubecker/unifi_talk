@@ -22,7 +22,7 @@ def _records(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, dict):
         for key in (
             "records", "data", "items", "results", "call_logs", "devices", "contacts", "users",
-            "user_list", "numbers", "number_list", "numberList",
+            "user_list", "numbers", "dids", "did_list", "didList", "number_list", "numberList",
         ):
             value = payload.get(key)
             if isinstance(value, list):
@@ -238,42 +238,59 @@ def build_talk_users(users: list[dict[str, Any]], number_records: list[dict[str,
 
 
 def build_phone_line_map(number_records: list[dict[str, Any]]) -> dict[str, str]:
-    """Index assigned phone numbers by device MAC, user ID, and extension."""
+    """Index assigned DIDs by every user, device, and extension reference."""
     result: dict[str, str] = {}
     for record in number_records:
-        line = _get_user_value(record, "did", "phone_number", "phone_number_formatted", "number")
-        if line is None or not str(line).strip():
+        nodes: list[dict[str, Any]] = []
+
+        def walk(value: Any) -> None:
+            if isinstance(value, dict):
+                nodes.append(value)
+                for child in value.values():
+                    walk(child)
+            elif isinstance(value, list):
+                for child in value:
+                    walk(child)
+
+        walk(record)
+        dids: list[str] = []
+        for node in nodes:
+            for key in ("did", "phone_number", "phoneNumber", "phone_number_formatted"):
+                value = node.get(key)
+                candidates = value if isinstance(value, list) else [value]
+                for candidate in candidates:
+                    if isinstance(candidate, dict):
+                        candidate = _get_user_value(candidate, "did", "phone_number", "phoneNumber", "number")
+                    if candidate is not None and str(candidate).strip():
+                        dids.append(str(candidate).strip())
+            for key in ("did_list", "didList", "phone_number_list"):
+                values = node.get(key)
+                if isinstance(values, list):
+                    for value in values:
+                        if isinstance(value, str) and value.strip():
+                            dids.append(value.strip())
+                        elif isinstance(value, dict):
+                            number = _get_user_value(value, "did", "phone_number", "phoneNumber", "number")
+                            if number is not None and str(number).strip():
+                                dids.append(str(number).strip())
+        if not dids:
             continue
-        line = str(line).strip()
-        nested = record.get("user_data") or record.get("userData") or {}
-        if not isinstance(nested, dict):
-            nested = {}
-        identifiers = (
-            "user_id", "assigned_user_id", "uuid", "user_uuid", "unique_id", "ulp_id",
-        )
-        for source in (record, nested):
-            for key in identifiers:
-                value = source.get(key)
+        # Prefer the full E.164 DID if several representations are present.
+        line = next((did for did in dids if did.startswith("+")), dids[0])
+
+        for node in nodes:
+            for key in ("user_id", "assigned_user_id", "uuid", "user_uuid", "unique_id", "ulp_id", "owner_id"):
+                value = node.get(key)
                 if value is not None:
                     result[f"user:{str(value).lower()}"] = line
-        extension = (
-            record.get("ext") or record.get("extension")
-            or nested.get("ext") or nested.get("extension")
-        )
-        if extension is not None:
-            result[f"ext:{str(extension).lower().lstrip('0') or '0'}"] = line
-        macs = [record.get("mac")]
-        devices = nested.get("devices") or record.get("devices") or record.get("device")
-        if isinstance(devices, dict):
-            devices = [devices]
-        if isinstance(devices, list):
-            macs.extend(
-                device.get("mac") or device.get("device_mac") or device.get("mac_address")
-                for device in devices if isinstance(device, dict)
-            )
-        for mac in macs:
-            if isinstance(mac, str) and mac.strip():
-                result[f"device:{mac.strip().lower()}"] = line
+            for key in ("ext", "extension"):
+                extension = node.get(key)
+                if extension is not None:
+                    result[f"ext:{str(extension).lower().lstrip('0') or '0'}"] = line
+            for key in ("mac", "device_mac", "mac_address"):
+                mac = node.get(key)
+                if isinstance(mac, str) and mac.strip():
+                    result[f"device:{mac.strip().lower()}"] = line
     return result
 
 
