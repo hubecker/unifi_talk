@@ -1,13 +1,13 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 2.0.15
+**Version:** 2.0.16
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
 ## Funktionen
 
 - Sensor **Letzter Anruf** mit Kontaktname (sofern in UniFi Talk gespeichert), Rufnummer, Richtung, Status, Zeit und Dauer
-- Sensor **Call logs** mit den Anrufen der aktuellen Talk-API-Protokollseite
+- Sensor **Call logs** mit strukturierten Anrufdaten und einer formatierten Liste im Format `Zeit FROM: Nummer STATUS: Status DURATION: Dauer`
 - Sensor **Talk-Systeminfo** mit Talk-Version, Region, Feature-Flags und Systemidentität
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
