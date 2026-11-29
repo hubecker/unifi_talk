@@ -1,6 +1,6 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 2.0.10
+**Version:** 2.0.11
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
@@ -12,9 +12,9 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
 - Geräte werden unter den Gruppen **Phones** und **Users** am UniFi-Talk-Hauptgerät organisiert
-- Geräte werden automatisch den Bereichen **Einstellungen**, **Phones** und **Users** zugeordnet
+- Gerätehierarchie: **UniFi Talk** → **Phones** → Telefone, **Users** → Benutzer sowie **UniFi Talk system**
 - Jedes Telefon hat eigene Entitäten **Person**, **Phone line**, **Status** und **Extension**
-- Talk-Benutzer erscheinen als eigene Geräte unter **Users**; Telefone liegen unter **Phones**
+- Talk-Benutzer erscheinen als eigene Geräte unter **Users**; Telefone liegen unter **Phones**. Home-Assistant-Bereiche bleiben unverändert und können vom Benutzer festgelegt werden.
 - Benutzer- und Telefon-Entity-IDs bleiben unabhängig von der IP-Adresse der Console
 - Eigener Status-Sensor und Home-Assistant-Gerät pro erkanntem Talk-Telefon, inklusive Modell, Firmware, IP, Erweiterung und SIP-Status als Attribute
 - Abruf alle 30 Sekunden
