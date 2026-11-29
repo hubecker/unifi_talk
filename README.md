@@ -1,6 +1,6 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 0.2.4
+**Version:** 2.0.7
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
