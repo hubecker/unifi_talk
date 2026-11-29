@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.14] - 2026-11-29
+
+- **Phone line** ignoriert leere API-Felder und zeigt verlässlich eine zugewiesene Rufnummer oder ersatzweise die Telefon-Durchwahl.
+
+
 ## [2.0.13] - 2026-11-29
 
 - **Call logs** als eigener Integrationseintrag mit eigenem Dienstgerät ergänzt.
