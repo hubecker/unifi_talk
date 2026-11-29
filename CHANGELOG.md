@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## [2.0.13] - 2026-11-29
+
+- **Call logs** als eigener Integrationseintrag mit eigenem Dienstgerät ergänzt.
+- Der Call-Logs-Sensor wird unter diesem Eintrag angezeigt; die vorhandene Entitäts-ID und Anrufdaten bleiben erhalten.
+- Home-Assistant-Bereiche werden weiterhin nicht automatisch angelegt oder geändert.
+
 ## [2.0.12] - 2026-11-29
 
 - **Phones** und **Users** werden als eigene UniFi-Talk-Dienste mit Telefonen und Benutzern als Untereinträgen dargestellt, wie bei Integrationen mit gruppierten Konfigurationseinträgen.
