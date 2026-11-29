@@ -4,8 +4,8 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
@@ -28,29 +28,32 @@ def _get(record: dict, *keys: str):
     return None
 
 
-def _assign_entity_area(entity, area_name: str) -> None:
-    """Place this integration's device into its functional area."""
-    device_entry = entity.device_entry
-    if device_entry is None:
-        return
-    area = ar.async_get(entity.hass).async_get_or_create(area_name)
-    registry = dr.async_get(entity.hass)
-    if device_entry.area_id != area.id:
-        registry.async_update_device(device_entry.id, area_id=area.id)
-
-
-class _AreaAssignedEntity:
-    """Assign an integration device to its matching Home Assistant area."""
-
-    _area_name = "Einstellungen"
-
-    async def async_added_to_hass(self) -> None:
-        await super().async_added_to_hass()
-        _assign_entity_area(self, self._area_name)
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     coordinator: UniFiTalkCoordinator = hass.data[DOMAIN][entry.entry_id]
+    device_registry = dr.async_get(hass)
+    root = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name="UniFi Talk",
+        manufacturer="Ubiquiti",
+        model="UniFi Talk",
+        entry_type=DeviceEntryType.SERVICE,
+    )
+    coordinator.device_registry_ids = {"root": root.id}
+    for key, name, model in (
+        ("phones", "Phones", "UniFi Talk Phones"),
+        ("users", "Users", "UniFi Talk Users"),
+        ("system", "UniFi Talk system", "System"),
+    ):
+        device = device_registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, f"{entry.entry_id}_{key}")},
+            name=name,
+            manufacturer="Ubiquiti",
+            model=model,
+            via_device_id=root.id,
+        )
+        coordinator.device_registry_ids[key] = device.id
     known_devices: set[str] = set()
     known_users: set[str] = set()
 
@@ -119,7 +122,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
 
 
-class _TalkSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+class _TalkSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
     def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str, name: str) -> None:
@@ -127,11 +130,11 @@ class _TalkSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], 
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = name
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="UniFi Talk",
+            identifiers={(DOMAIN, f"{entry.entry_id}_system")},
+            name="UniFi Talk system",
             manufacturer="Ubiquiti",
             model="System",
-            suggested_area="Einstellungen",
+            via_device_id=coordinator.device_registry_ids["root"],
         )
 
 
@@ -235,7 +238,6 @@ class TalkDevicesSensor(_TalkSensor):
 
     _attr_native_unit_of_measurement = "Geräte"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _area_name = "Phones"
 
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "device_count", "Telefoniegeräte")
@@ -244,8 +246,7 @@ class TalkDevicesSensor(_TalkSensor):
             name="Phones",
             manufacturer="Ubiquiti",
             model="UniFi Talk Phones",
-            suggested_area="Phones",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=coordinator.device_registry_ids["root"],
         )
 
     @property
@@ -268,7 +269,6 @@ class TalkUsersSensor(_TalkSensor):
     _attr_native_unit_of_measurement = "Benutzer"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:account-multiple"
-    _area_name = "Users"
 
     def __init__(self, coordinator, entry) -> None:
         super().__init__(coordinator, entry, "talk_users", "Talk-Benutzer")
@@ -277,8 +277,7 @@ class TalkUsersSensor(_TalkSensor):
             name="Users",
             manufacturer="Ubiquiti",
             model="UniFi Talk Users",
-            suggested_area="Users",
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=coordinator.device_registry_ids["root"],
         )
 
     @property
@@ -309,7 +308,6 @@ class TalkUserSensor(_TalkSensor):
     """One entity per Talk user, including phones assigned to that user."""
 
     _attr_icon = "mdi:account-voice"
-    _area_name = "Users"
 
     def __init__(self, coordinator, entry, user_key: str) -> None:
         super().__init__(coordinator, entry, f"talk_user_{user_key}", "Talk-Benutzer")
@@ -324,8 +322,7 @@ class TalkUserSensor(_TalkSensor):
             name=f"Talk-Benutzer {user.get('name', user_key)}",
             manufacturer="Ubiquiti",
             model="UniFi Talk User",
-            suggested_area="Users",
-            via_device=(DOMAIN, f"{entry.entry_id}_users"),
+            via_device_id=coordinator.device_registry_ids["users"],
         )
 
     @property
@@ -389,11 +386,10 @@ class TalkUserSensor(_TalkSensor):
         }
 
 
-class TalkPhoneDetailSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+class TalkPhoneDetailSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     """A separate person, line, or extension sensor for a Talk phone."""
 
     _attr_has_entity_name = True
-    _area_name = "Phones"
 
     def __init__(self, coordinator, entry, key: str, field: str) -> None:
         super().__init__(coordinator)
@@ -419,8 +415,7 @@ class TalkPhoneDetailSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoor
             name=_get(device or {}, "display_name", "name", "mac") or key,
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
-            suggested_area="Phones",
-            via_device=(DOMAIN, f"{entry.entry_id}_phones"),
+            via_device_id=coordinator.device_registry_ids["phones"],
         )
 
     @property
@@ -452,11 +447,10 @@ class TalkPhoneDetailSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoor
         return _get(device, "ext", "extension")
 
 
-class TalkPhoneSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
+class TalkPhoneSensor(CoordinatorEntity[UniFiTalkCoordinator], SensorEntity):
     """Status and diagnostic attributes for one adopted Talk device."""
 
     _attr_has_entity_name = True
-    _area_name = "Phones"
 
     def __init__(self, coordinator: UniFiTalkCoordinator, entry: ConfigEntry, key: str) -> None:
         super().__init__(coordinator)
@@ -472,8 +466,7 @@ class TalkPhoneSensor(_AreaAssignedEntity, CoordinatorEntity[UniFiTalkCoordinato
             name=f"{label}",
             manufacturer="Ubiquiti",
             model=(device or {}).get("model") or "UniFi Talk Phone",
-            suggested_area="Phones",
-            via_device=(DOMAIN, f"{entry.entry_id}_phones"),
+            via_device_id=coordinator.device_registry_ids["phones"],
         )
 
     @property
