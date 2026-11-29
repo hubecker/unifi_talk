@@ -237,6 +237,71 @@ def build_talk_users(users: list[dict[str, Any]], number_records: list[dict[str,
     return list(result.values())
 
 
+def build_phone_line_map(number_records: list[dict[str, Any]]) -> dict[str, str]:
+    """Index assigned phone numbers by device MAC, user ID, and extension."""
+    result: dict[str, str] = {}
+    for record in number_records:
+        line = _get_user_value(record, "did", "phone_number", "phone_number_formatted", "number")
+        if line is None or not str(line).strip():
+            continue
+        line = str(line).strip()
+        nested = record.get("user_data") or record.get("userData") or {}
+        if not isinstance(nested, dict):
+            nested = {}
+        identifiers = (
+            "user_id", "assigned_user_id", "uuid", "user_uuid", "unique_id", "ulp_id",
+        )
+        for source in (record, nested):
+            for key in identifiers:
+                value = source.get(key)
+                if value is not None:
+                    result[f"user:{str(value).lower()}"] = line
+        extension = (
+            record.get("ext") or record.get("extension")
+            or nested.get("ext") or nested.get("extension")
+        )
+        if extension is not None:
+            result[f"ext:{str(extension).lower().lstrip('0') or '0'}"] = line
+        macs = [record.get("mac")]
+        devices = nested.get("devices") or record.get("devices") or record.get("device")
+        if isinstance(devices, dict):
+            devices = [devices]
+        if isinstance(devices, list):
+            macs.extend(
+                device.get("mac") or device.get("device_mac") or device.get("mac_address")
+                for device in devices if isinstance(device, dict)
+            )
+        for mac in macs:
+            if isinstance(mac, str) and mac.strip():
+                result[f"device:{mac.strip().lower()}"] = line
+    return result
+
+
+def resolve_phone_line(device: dict[str, Any], phone_line_map: dict[str, str]) -> str | None:
+    """Resolve a device's direct line from its own data or number assignments."""
+    for key in ("phone_number", "phone_numbers", "did", "line", "line_number"):
+        value = device.get(key)
+        if isinstance(value, list):
+            value = next((item for item in value if item), None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    mac = device.get("mac")
+    if mac:
+        line = phone_line_map.get(f"device:{str(mac).lower()}")
+        if line:
+            return line
+    for key in ("user_id", "user_uuid", "assigned_user_id", "owner_id", "is_assigned"):
+        identifier = device.get(key)
+        if identifier:
+            line = phone_line_map.get(f"user:{str(identifier).lower()}")
+            if line:
+                return line
+    extension = device.get("ext") or device.get("extension")
+    if extension is not None:
+        return phone_line_map.get(f"ext:{str(extension).lower().lstrip('0') or '0'}")
+    return None
+
+
 def _get_user_value(user: dict[str, Any], *keys: str) -> Any:
     """Return the first populated user field."""
     return next((user[key] for key in keys if user.get(key) is not None), None)
@@ -413,6 +478,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "contact_map": contact_map,
                 "users": build_talk_users(users, number_assignments),
                 "user_map": build_user_map(users, number_assignments),
+                "phone_line_map": build_phone_line_map(number_assignments),
             }
         except UniFiTalkApiError as err:
             raise UpdateFailed(str(err)) from err
