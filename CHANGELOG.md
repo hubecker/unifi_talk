@@ -8,7 +8,7 @@
 
 ## [2.0.19] - 2026-11-29
 
-- **Phone line** berücksichtigt DID-Listen aus `/users` sowie Rufnummern von Ringgruppen für deren Mitglieder.
+- **Phone line** berücksichtigt DID-Listen aus `/users` sowie `did`/`ext_list`-Zuordnungen und Mitgliedschaften von Ringgruppen aus `/number/list`.
 
 
 ## [2.0.18] - 2026-11-29
