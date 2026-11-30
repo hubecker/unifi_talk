@@ -7,7 +7,7 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 ## Funktionen
 
 - Sensor **Letzter Anruf** mit Kontaktname (sofern in UniFi Talk gespeichert), Rufnummer, Richtung, Status, Zeit und Dauer
-- Sensor **Call logs** mit strukturierten Anrufdaten und einer formatierten Liste im Format `Zeit FROM: Nummer STATUS: Status DURATION: Dauer`
+- Sensor **Call logs** mit strukturierten Anrufdaten und dem Attribut `formatted_entries` im Format `Zeit  FROM: Nummer  STATUS: Status  DURATION: Dauer s`
 - Sensor **Talk-Systeminfo** mit Talk-Version, Region, Feature-Flags und Systemidentität
 - Sensor **Telefoniegeräte** mit Anzahl und Geräteübersicht
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
@@ -25,6 +25,8 @@ Der Sensor **Letzter Anruf** verwendet den Kontaktname als Zustand, wenn UniFi T
 
 Für jedes über die Talk-API erkannte Telefon wird in Home Assistant ein eigenes Gerät mit einem Sensor **Status** angelegt. Als Attribute erscheinen Modell, MAC-Adresse, IP, Firmware, letzte Sichtung, Durchwahl, zugeordneter Talk-Benutzer, Benutzer-ID, SIP-Registrierung und Laufzeit, sofern UniFi die jeweiligen Werte liefert. Für die Zuordnung wird zuerst die `user_id` des Geräts mit `unique_id`/`ulp_id` aus `/users` abgeglichen; anschließend werden `/number/list`, MAC-Adresse und Durchwahl herangezogen. Ein Geräte-Label wird nur als Rückfall genutzt. Die API liefert bei `/users` auch SIP-Zugangsdaten; diese Integration verwirft sie und zeigt sie nicht in Home Assistant an. Neu hinzugefügte Telefone werden nach dem nächsten Abruf erkannt.
 
+
+**Phone line** zeigt ausschließlich eine zugewiesene externe Rufnummer (DID). Die Integration liest `phone_number` aus `/devices` sowie `did` und DID-Listen aus `/number/list` und `/users`. DIDs aus `/number/list` werden anhand von Geräte-MAC, User-ID, `ext` oder `ext_list` zugeordnet; bei Ringgruppen werden deren `member_list`-User berücksichtigt. Wenn UniFi keine Zuordnung liefert, bleibt **Phone line** unbekannt. Die interne Durchwahl erscheint separat in der Entität **Extension**; unzugeordnete DIDs werden nicht geraten oder automatisch verteilt.
 ### Beispiel: Benachrichtigung bei einem neuen Anruf
 
 ```yaml
