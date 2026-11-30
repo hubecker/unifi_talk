@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## Unveröffentlicht – experimenteller POC
+
+- Experimentellen Audio-Aufbau über die separate VoIP-Stack-Integration in [VOICE_POC.md](VOICE_POC.md) dokumentiert. Dies ist eine Anleitung, keine SIP-/Audio-Funktion der UniFi-Talk-Integration.
+
+
 ## [2.0.20] - 2026-11-29
 
 - **Phone line** zeigt keine interne Extension mehr als Rufnummer; ohne zugewiesene DID bleibt der Wert unbekannt.
