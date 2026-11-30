@@ -1,6 +1,6 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 2.0.20
+**Version:** 2.0.21
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
@@ -52,6 +52,10 @@ automation:
 4. IP/Host deiner UniFi OS Console und einen **lokalen** Benutzer mit Talk-Leserechten eintragen.
 
 Bei selbstsigniertem Console-Zertifikat „TLS-Zertifikat prüfen“ deaktiviert lassen. Verwende ein separates lokales Konto mit möglichst geringen Rechten. Fehlversuche können UniFi OS temporär sperren.
+
+## Experimentell: Audio-Anrufe (POC)
+
+Ein nicht unterstützter Audio-POC für ein Home-Assistant-Browsertelefon über die separate VoIP-Stack-Integration ist in [VOICE_POC.md](VOICE_POC.md) beschrieben. Er ist **nicht Teil der installierbaren UniFi-Talk-Integration** und wurde noch nicht gegen eine UniFi-Talk-Console getestet.
 
 ## Einschränkungen
 
