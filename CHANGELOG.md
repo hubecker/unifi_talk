@@ -1,6 +1,6 @@
 # Änderungsprotokoll
 
-## Unveröffentlicht – experimenteller POC
+## [2.0.21] – Experimenteller POC, noch nicht veröffentlicht
 
 - Experimentellen Audio-Aufbau über die separate VoIP-Stack-Integration in [VOICE_POC.md](VOICE_POC.md) dokumentiert. Dies ist eine Anleitung, keine SIP-/Audio-Funktion der UniFi-Talk-Integration.
 
