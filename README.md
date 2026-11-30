@@ -53,7 +53,11 @@ automation:
 
 Bei selbstsigniertem Console-Zertifikat „TLS-Zertifikat prüfen“ deaktiviert lassen. Verwende ein separates lokales Konto mit möglichst geringen Rechten. Fehlversuche können UniFi OS temporär sperren.
 
-## Experimentell: Audio-Anrufe (POC)\n\nEin nicht unterstützter Audio-POC für ein Home-Assistant-Browsertelefon über die separate VoIP-Stack-Integration ist in [VOICE_POC.md](VOICE_POC.md) beschrieben. Er ist **nicht Teil der installierbaren UniFi-Talk-Integration** und wurde noch nicht gegen eine UniFi-Talk-Console getestet.\n\n## Einschränkungen
+## Experimentell: Audio-Anrufe (POC)
+
+Ein nicht unterstützter Audio-POC für ein Home-Assistant-Browsertelefon über die separate VoIP-Stack-Integration ist in [VOICE_POC.md](VOICE_POC.md) beschrieben. Er ist **nicht Teil der installierbaren UniFi-Talk-Integration** und wurde noch nicht gegen eine UniFi-Talk-Console getestet.
+
+## Einschränkungen
 
 Die API ist undokumentiert und die verwendeten Pfade/Antwortfelder wurden gegen einzelne Talk-Versionen beobachtet. SIP-Anrufsteuerung, Audioaufzeichnung und Voicemail-Abruf sind nicht enthalten. Cloud-/SSO-Konten werden nicht unterstützt.
 
