@@ -17,7 +17,7 @@ from .const import (
     CONF_PARENT_ENTRY_ID,
     CONF_SERVICE_KIND,
     DOMAIN,
-    PHONE_MISSING_CONFIRMATIONS,
+    MISSING_RECORD_CONFIRMATIONS,
     SERVICE_PHONES,
     SERVICE_USERS,
     SERVICE_CALL_LOGS,
@@ -136,11 +136,19 @@ async def _async_setup_group(
     def add_records() -> None:
         records = coordinator.data.get("devices", []) if is_phone_group else coordinator.data.get("users", [])
         present_subentry_ids: set[str] = set()
-        if is_phone_group:
+        subentry_type = SUBENTRY_PHONE if is_phone_group else SUBENTRY_USER
+        users_refresh_ok = coordinator.data.get("users_refresh_ok", True)
+        if is_phone_group or users_refresh_ok:
             present_subentry_ids = {
-                _group_subentry_id(SUBENTRY_PHONE, key)
+                _group_subentry_id(subentry_type, key)
                 for record in records
-                if (key := device_key(record))
+                if (
+                    key := (
+                        device_key(record)
+                        if is_phone_group
+                        else str(record.get("user_id") or "").lower()
+                    )
+                )
             }
         entities_by_subentry: dict[str, list[SensorEntity]] = {}
         for record in records:
@@ -209,24 +217,26 @@ async def _async_setup_group(
         for subentry_id, entities in entities_by_subentry.items():
             async_add_entities(entities, config_subentry_id=subentry_id)
 
-        if is_phone_group:
+        if is_phone_group or users_refresh_ok:
             for subentry in list(group_entry.subentries.values()):
                 subentry_id = subentry.subentry_id
                 if (
-                    subentry.subentry_type != SUBENTRY_PHONE
+                    subentry.subentry_type != subentry_type
                     or subentry_id in present_subentry_ids
                 ):
                     missing_polls.pop(subentry_id, None)
                     continue
 
                 missing_polls[subentry_id] = missing_polls.get(subentry_id, 0) + 1
-                if missing_polls[subentry_id] < PHONE_MISSING_CONFIRMATIONS:
+                if missing_polls[subentry_id] < MISSING_RECORD_CONFIRMATIONS:
                     continue
 
+                record_type = "phone" if is_phone_group else "user"
                 _LOGGER.info(
-                    "Removing Talk phone %s after %s consecutive successful refreshes without it",
+                    "Removing Talk %s %s after %s consecutive successful refreshes without it",
+                    record_type,
                     subentry.title,
-                    PHONE_MISSING_CONFIRMATIONS,
+                    MISSING_RECORD_CONFIRMATIONS,
                 )
                 # Home Assistant clears the subentry's entity and device registry
                 # records when the subentry is removed.

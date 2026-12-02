@@ -1,6 +1,6 @@
 # UniFi Talk für Home Assistant
 
-**Version:** 2.0.22
+**Version:** 2.0.23
 
 Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf einer UniFi OS Console. Sie nutzt reverse-engineerte, nicht offiziell unterstützte Endpunkte. Änderungen durch UniFi können die Integration jederzeit unterbrechen.
 
@@ -13,7 +13,8 @@ Inoffizielle Custom Integration für eine lokale UniFi Talk-Installation auf ein
 - Sensor **Talk-Benutzer** mit Benutzerzahl sowie Namen, Benutzer-ID, Durchwahl und Rufnummer
 - Auf der Integrationsseite erscheinen **Phones**, **Users** und **Call logs** als eigene Dienste; **UniFi Talk system** bleibt der Systemdienst
 - Jedes Telefon hat eigene Entitäten **Person**, **Phone line**, **Status** und **Extension**
-- Gelöschte Talk-Telefone werden nach drei aufeinanderfolgenden erfolgreichen API-Abrufen automatisch aus Home Assistant entfernt; einzelne fehlende Abrufe lösen keine Löschung aus.
+- Gelöschte Talk-Telefone und -Benutzer werden nach drei aufeinanderfolgenden erfolgreichen Abrufen aus ihrer API automatisch aus Home Assistant entfernt; einzelne fehlende Abrufe lösen keine Löschung aus.
+- **Call logs** bleibt ein Sammelsensor. Seine Anrufliste wird bei jedem erfolgreichen Abruf mit der aktuellen API-Seite ersetzt; Anrufe, die dort nicht mehr erscheinen, verschwinden aus den Attributen.
 - **Phone line** zeigt nur eine zugewiesene Rufnummer; die Extension bleibt eine eigene Entität
 - Telefone und Talk-Benutzer bleiben eigene Home-Assistant-Geräte. Bestehende Geräte werden bei der Gruppierung in die jeweiligen Dienste verschoben, wobei Geräte-IDs und manuell gesetzte Bereiche erhalten bleiben.
 - Home-Assistant-Bereiche werden nicht angelegt oder geändert und bleiben vom Benutzer festgelegt.

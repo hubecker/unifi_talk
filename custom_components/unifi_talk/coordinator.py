@@ -482,12 +482,12 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     _LOGGER.debug("Could not load Talk contacts: %s", err)
                     return []
 
-            async def get_users() -> list[dict[str, Any]]:
+            async def get_users() -> tuple[list[dict[str, Any]], bool]:
                 try:
-                    return _records(await self.api.async_get("/proxy/talk/api/users"))
+                    return _records(await self.api.async_get("/proxy/talk/api/users")), True
                 except UniFiTalkApiError as err:
                     _LOGGER.debug("Could not load Talk users: %s", err)
-                    return []
+                    return [], False
 
             async def get_number_assignments() -> list[dict[str, Any]]:
                 try:
@@ -496,7 +496,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     _LOGGER.debug("Could not load Talk number assignments: %s", err)
                     return []
 
-            calls_payload, devices_payload, info, contacts, users, number_assignments = await asyncio.gather(
+            calls_payload, devices_payload, info, contacts, users_result, number_assignments = await asyncio.gather(
                 self.api.async_get("/proxy/talk/api/call_log?page=1"),
                 self.api.async_get("/proxy/talk/api/devices"),
                 self.api.async_get("/proxy/talk/api/info"),
@@ -504,6 +504,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 get_users(),
                 get_number_assignments(),
             )
+            users, users_refresh_ok = users_result
             calls = _records(calls_payload)
             contact_map = build_contact_map(contacts)
             if calls:
@@ -525,6 +526,7 @@ class UniFiTalkCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "contacts": contacts,
                 "contact_map": contact_map,
                 "users": build_talk_users(users, number_assignments),
+                "users_refresh_ok": users_refresh_ok,
                 "user_map": build_user_map(users, number_assignments),
                 "phone_line_map": build_phone_line_map([*number_assignments, *users]),
             }
