@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.23] - 2026-12-02
+
+- Talk-Benutzer werden nach drei aufeinanderfolgenden erfolgreichen `/users`-Abrufen ohne den Benutzer automatisch aus der Users-Untergruppe sowie aus Geräte- und Entitätenverwaltung entfernt.
+- Fehler beim Abruf von `/users` zählen nicht als fehlender Benutzer. Call logs bleiben ein einzelner Sammelsensor; Anrufeinträge folgen weiterhin der aktuellen API-Seite.
+
 ## [2.0.22] - 2026-12-02
 
 - Gelöschte Talk-Telefone werden nach drei aufeinanderfolgenden erfolgreichen Geräteabrufen (standardmäßig etwa 90 Sekunden) automatisch aus der Phones-Untergruppe sowie aus Geräte- und Entitätenverwaltung entfernt.
