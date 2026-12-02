@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [2.0.22] - 2026-12-02
+
+- Gelöschte Talk-Telefone werden nach drei aufeinanderfolgenden erfolgreichen Geräteabrufen (standardmäßig etwa 90 Sekunden) automatisch aus der Phones-Untergruppe sowie aus Geräte- und Entitätenverwaltung entfernt.
+- Vorübergehende API-Fehler zählen nicht als fehlende Geräte, da nur erfolgreiche Aktualisierungen ausgewertet werden.
+
 ## [2.0.21] – Experimenteller POC, noch nicht veröffentlicht
 
 - Experimentellen Audio-Aufbau über die separate VoIP-Stack-Integration in [VOICE_POC.md](VOICE_POC.md) dokumentiert. Dies ist eine Anleitung, keine SIP-/Audio-Funktion der UniFi-Talk-Integration.
