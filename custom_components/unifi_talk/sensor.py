@@ -1,6 +1,7 @@
 """Sensors for UniFi Talk."""
 from __future__ import annotations
 
+import logging
 from types import MappingProxyType
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
@@ -16,6 +17,7 @@ from .const import (
     CONF_PARENT_ENTRY_ID,
     CONF_SERVICE_KIND,
     DOMAIN,
+    PHONE_MISSING_CONFIRMATIONS,
     SERVICE_PHONES,
     SERVICE_USERS,
     SERVICE_CALL_LOGS,
@@ -30,6 +32,8 @@ from .coordinator import (
     resolve_phone_line,
     resolve_talk_user,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _get(record: dict, *keys: str):
@@ -127,9 +131,17 @@ async def _async_setup_group(
     registry = dr.async_get(hass)
     known = {subentry.subentry_id for subentry in group_entry.subentries.values()}
     active: set[str] = set()
+    missing_polls: dict[str, int] = {}
 
     def add_records() -> None:
         records = coordinator.data.get("devices", []) if is_phone_group else coordinator.data.get("users", [])
+        present_subentry_ids: set[str] = set()
+        if is_phone_group:
+            present_subentry_ids = {
+                _group_subentry_id(SUBENTRY_PHONE, key)
+                for record in records
+                if (key := device_key(record))
+            }
         entities_by_subentry: dict[str, list[SensorEntity]] = {}
         for record in records:
             key = device_key(record) if is_phone_group else str(record.get("user_id") or "").lower()
@@ -196,6 +208,32 @@ async def _async_setup_group(
             entities_by_subentry[subentry_id] = entities
         for subentry_id, entities in entities_by_subentry.items():
             async_add_entities(entities, config_subentry_id=subentry_id)
+
+        if is_phone_group:
+            for subentry in list(group_entry.subentries.values()):
+                subentry_id = subentry.subentry_id
+                if (
+                    subentry.subentry_type != SUBENTRY_PHONE
+                    or subentry_id in present_subentry_ids
+                ):
+                    missing_polls.pop(subentry_id, None)
+                    continue
+
+                missing_polls[subentry_id] = missing_polls.get(subentry_id, 0) + 1
+                if missing_polls[subentry_id] < PHONE_MISSING_CONFIRMATIONS:
+                    continue
+
+                _LOGGER.info(
+                    "Removing Talk phone %s after %s consecutive successful refreshes without it",
+                    subentry.title,
+                    PHONE_MISSING_CONFIRMATIONS,
+                )
+                # Home Assistant clears the subentry's entity and device registry
+                # records when the subentry is removed.
+                hass.config_entries.async_remove_subentry(group_entry, subentry_id)
+                known.discard(subentry_id)
+                active.discard(subentry_id)
+                missing_polls.pop(subentry_id, None)
 
         # Remove only the empty virtual group devices created by v2.0.11.
         # Physical phones and users are moved in place above, preserving their
